@@ -5,8 +5,8 @@ description = "Autonomous rocket recovery using reinforcement learning - shared 
 requires-python = ">=3.10,<3.11"
 dependencies = [
     "numpy>=1.26,<3",
-    "torch>=2.1.1,<2.9",
-    "gymnasium>=0.29,<1.1",
+    "torch>=2.1.1,<2.15",
+    "gymnasium>=0.29,<1.5",
     "pyyaml>=6.0",
     "tensorboard>=2.14",
     "matplotlib>=3.7",
