@@ -14,7 +14,7 @@ $ErrorActionPreference = "Stop"
 $env:UV_LINK_MODE = "copy"
 
 Write-Host "Creating venv at $VenvPath"
-& $UvPath venv --python 3.10.12 $VenvPath
+& $UvPath venv --python 3.12.14 $VenvPath
 $python = Join-Path $VenvPath "Scripts\python.exe"
 
 Write-Host "Installing core dependencies"

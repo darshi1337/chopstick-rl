@@ -60,11 +60,11 @@ branch is easier to help with than a silent stall.
 
 ## Getting set up
 
-You need **Python 3.10.1 to 3.10.12** and **uv 0.4 or newer**. Most work does
+You need **Python 3.11 or 3.12** (CI uses 3.12.14) and **uv 0.4 or newer**. Most work does
 not need Unity or Blender. Both are optional.
 
 ```bash
-uv python install 3.10.12
+uv python install 3.12.14
 uv sync --project python
 python/.venv/bin/python scripts/verify_setup.py
 ```
@@ -133,7 +133,7 @@ file exists. Pass `--host` and `--port` to override it.
 
 ### What CI runs
 
-CI runs on Ubuntu with Python 3.10.12:
+CI runs on Ubuntu with Python 3.12.14:
 
 - `ruff check .`
 - the full `pytest` suite, including the mock UDP bridge integration tests

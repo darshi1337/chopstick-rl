@@ -5,12 +5,13 @@
 ### `uv sync` reports the wrong Python version
 
 ```bash
-uv python install 3.10.12
+uv python install 3.12.14
 uv sync --project python
 ```
 
-The project pins Python 3.10 in `python/pyproject.toml` and
-`python/.python-version`. Python 3.11 and newer are not supported yet.
+The project supports Python 3.11 and 3.12 in `python/pyproject.toml` and pins
+`3.12.14` in `python/.python-version`. Python 3.10 and Python 3.13+ are not
+supported.
 
 ### `--device cuda` fails with "torch.cuda.is_available() is False"
 

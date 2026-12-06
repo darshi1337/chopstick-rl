@@ -6,7 +6,7 @@
 [![CodeQL](https://github.com/darshi1337/chopstick-rl/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/darshi1337/chopstick-rl/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
-[![Python 3.10](https://img.shields.io/badge/python-3.10-blue.svg)](python/pyproject.toml)
+[![Python 3.11 | 3.12](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](python/pyproject.toml)
 
 [Contributing](CONTRIBUTING.md) | [Development guide](docs/DEVELOPMENT.md) | [Code of Conduct](CODE_OF_CONDUCT.md) | [Security](SECURITY.md) | [Support](SUPPORT.md) | [License](LICENSE)
 
@@ -63,13 +63,13 @@ chopstick-rl/
 |---|---|---|
 | Unity Editor | 6000.3.29f1 (Unity 6.3 LTS) | Installed locally; install via Unity Hub elsewhere |
 | Blender | 4.x or newer recommended | Installed locally (4.5.17 LTS); needed to rebuild assets |
-| Python | 3.10.12 (project-local, managed by uv) | System Python is left untouched |
+| Python | 3.11 or 3.12 (`3.12.14` project-local, managed by uv) | System Python is left untouched |
 | uv | >= 0.4 | Already installed in this session |
 
-ML-Agents 4.x officially supports Python 3.10.1-3.10.12. We provision Python
-3.10.12 through uv rather than changing the system interpreter. The Python
-bridge does **not** depend on `mlagents-envs`, because that package pins
-`numpy<1.24` and conflicts with the PyTorch 2.x / numpy 2.x algorithm stack.
+We provision Python 3.12.14 through uv rather than changing the system
+interpreter. The Python bridge does **not** depend on `mlagents-envs`, because
+that package pins Python 3.10 and `numpy<1.24`, which conflicts with the
+PyTorch 2.x / numpy 2.x algorithm stack.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#unity--python-bridge).
 
 ## Quick start
@@ -81,7 +81,7 @@ PowerShell (current session):
 python -m pip install --user uv
 
 # Provision the project interpreter and install locked dependencies
-& "$env:APPDATA\Python\Python313\Scripts\uv.exe" python install 3.10.12
+& "$env:APPDATA\Python\Python313\Scripts\uv.exe" python install 3.12.14
 & "$env:APPDATA\Python\Python313\Scripts\uv.exe" sync --project python
 
 # Verify the foundation
@@ -93,7 +93,7 @@ python -m pip install --user uv
 Fish shell (Fedora / Linux equivalent):
 
 ```fish
-uv python install 3.10.12
+uv python install 3.12.14
 uv sync --project python
 python/.venv/bin/python scripts/verify_setup.py
 python/.venv/bin/python -m pytest python/tests -q

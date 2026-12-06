@@ -2,7 +2,7 @@
 name = "chopstick-rl"
 version = "0.1.0"
 description = "Autonomous rocket recovery using reinforcement learning - shared environment and seven independent PyTorch algorithms"
-requires-python = ">=3.10,<3.11"
+requires-python = ">=3.11,<3.13"
 dependencies = [
     "numpy>=1.26,<3",
     "torch>=2.1.1,<2.15",
@@ -21,7 +21,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "pillow>=10",
+    "pillow>=13.0.0",
     "pytest>=7.4,<10",
     "pytest-cov>=4.1",
     "ruff>=0.4",
@@ -53,6 +53,6 @@ testpaths = ["tests"]
 addopts = "-ra"
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 warn_unused_configs = true
 ignore_missing_imports = true

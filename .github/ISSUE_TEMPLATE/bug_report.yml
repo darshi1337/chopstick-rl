@@ -81,7 +81,7 @@ body:
     attributes:
       label: Python and PyTorch version
       description: Run `python -c "import sys, torch; print(sys.version); print(torch.__version__)"`.
-      placeholder: 3.10.12, 2.8.0+cpu
+      placeholder: 3.12.14, 2.14.1+cpu
     validations:
       required: true
 

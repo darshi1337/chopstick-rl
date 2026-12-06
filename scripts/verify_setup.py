@@ -53,8 +53,8 @@ def main() -> int:
     print(f"OS:          {platform.platform()}")
     print(f"Python:      {sys.version.split()[0]} ({sys.executable})")
 
-    if not (3, 10, 1) <= sys.version_info[:3] <= (3, 10, 12):
-        failures.append("Python must be 3.10.1-3.10.12 for this project")
+    if not (3, 11) <= sys.version_info[:2] <= (3, 12):
+        failures.append("Python must be 3.11 or 3.12 for this project")
 
     for name in REQUIRED_PACKAGES:
         try:

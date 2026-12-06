@@ -30,8 +30,8 @@ jobs:
           enable-cache: true
           cache-dependency-glob: python/uv.lock
 
-      - name: Install Python 3.10.12
-        run: uv python install 3.10.12
+      - name: Install Python 3.12.14
+        run: uv python install 3.12.14
 
       - name: Install locked dependencies
         run: uv sync --frozen --project python

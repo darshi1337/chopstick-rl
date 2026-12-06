@@ -7,7 +7,7 @@ paths. Read [CONTRIBUTING.md](../CONTRIBUTING.md) first for the workflow.
 
 | Tool | Version | Needed for |
 |---|---|---|
-| Python | 3.10.1 to 3.10.12 | All Python work |
+| Python | 3.11 or 3.12 (CI: 3.12.14) | All Python work |
 | uv | 0.4 or newer | Python environment and checks |
 | Unity Editor | 6000.3.29f1 | C#, scenes and live bridge work |
 | Blender | 4.x | Rebuilding FBX and texture assets |
@@ -22,7 +22,7 @@ run on a CPU. Real Unity training runs faster on a GPU.
 Linux and macOS:
 
 ```bash
-uv python install 3.10.12
+uv python install 3.12.14
 uv sync --project python
 python/.venv/bin/python scripts/verify_setup.py
 ```
@@ -30,12 +30,12 @@ python/.venv/bin/python scripts/verify_setup.py
 Windows PowerShell:
 
 ```powershell
-uv python install 3.10.12
+uv python install 3.12.14
 uv sync --project python
 & python\.venv\Scripts\python.exe scripts\verify_setup.py
 ```
 
-The environment lives in `python/.venv` and is ignored by git. Python 3.10.12 is
+The environment lives in `python/.venv` and is ignored by git. Python 3.12.14 is
 pinned in `python/.python-version`.
 
 ## Repository map
@@ -146,7 +146,7 @@ Do not present a mock run as a Unity result. Mock runs are smoke tests.
 
 ## CI and local checks
 
-CI runs the Python checks on Ubuntu with Python 3.10.12. It also runs CodeQL,
+CI runs the Python checks on Ubuntu with Python 3.12.14. It also runs CodeQL,
 dependency review and a secret scan. It does not run Unity or Blender.
 
 Run the Unity compile and the live bridge check locally when you touch C# or
