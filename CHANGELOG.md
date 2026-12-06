@@ -6,6 +6,10 @@ All notable changes to CHOPSTICK are recorded here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Support Python 3.11-3.12 and upgrade filelock and pillow (#6) ([fcd9632](https://github.com/darshi1337/chopstick-rl/commit/fcd9632ebf26bde9b3a73d118bf7788c8e3e3b9f))
+
 ## [0.1.0] - 2026-12-06
 
 ### Added
