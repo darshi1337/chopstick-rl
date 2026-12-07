@@ -6,6 +6,10 @@ All notable changes to CHOPSTICK are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Add grid-fin aerodynamic control and 8-channel action space ([ac3af68](https://github.com/darshi1337/chopstick-rl/commit/ac3af68e3b0648b7dcf9d584898ba75d53de3fcb))
+
 ### Security
 
 - Support Python 3.11-3.12 and upgrade filelock and pillow (#6) ([fcd9632](https://github.com/darshi1337/chopstick-rl/commit/fcd9632ebf26bde9b3a73d118bf7788c8e3e3b9f))
