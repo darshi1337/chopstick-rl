@@ -9,6 +9,7 @@ All notable changes to CHOPSTICK are recorded here. The format follows
 ### Added
 
 - Add grid-fin aerodynamic control and 8-channel action space ([ac3af68](https://github.com/darshi1337/chopstick-rl/commit/ac3af68e3b0648b7dcf9d584898ba75d53de3fcb))
+- Add public chopstick API and Gymnasium registration ([a97ca00](https://github.com/darshi1337/chopstick-rl/commit/a97ca00dee613b37ca09708d65d3f1862f3ca2ef))
 
 ### Security
 
