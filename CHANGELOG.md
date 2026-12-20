@@ -17,6 +17,8 @@ All notable changes to CHOPSTICK are recorded here. The format follows
 
 - Check the repository stargazers in the star gate ([3a3e2c4](https://github.com/darshi1337/chopstick-rl/commit/3a3e2c44778780edeb0f5f6f7c55b150348214fd))
 - Read stargazers with the sync token in the star gate ([0a00994](https://github.com/darshi1337/chopstick-rl/commit/0a00994e93e685912d411e929644a9f40606ec07))
+- Resolve 3 pre-existing mypy errors in chopstick_rl (#51) (#52) ([dab1df3](https://github.com/darshi1337/chopstick-rl/commit/dab1df35ad817c9e8918cd8179904a735bd11f4e))
+- Harden ChopstickEnv response validation (#50) ([2311b97](https://github.com/darshi1337/chopstick-rl/commit/2311b97d6bef6c2c5e4880cf2aeb0994e1a7c0fc))
 
 ### Security
 
