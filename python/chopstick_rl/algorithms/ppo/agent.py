@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -12,6 +13,8 @@ from chopstick_rl.algorithms.base import BaseAgent
 from chopstick_rl.algorithms.common import RolloutBuffer
 from chopstick_rl.networks.continuous_policy import ACTION_DIM, SquashedGaussianPolicy
 from chopstick_rl.networks.mlp import ValueNetwork
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
 
 DEFAULTS: dict[str, Any] = {
     "learning_rate": 3e-4,
@@ -85,7 +88,10 @@ class PPOAgent(BaseAgent):
         self.reference_mean_net = None
         init_checkpoint = settings.get("init_checkpoint")
         if init_checkpoint:
-            state = torch.load(init_checkpoint, map_location=self.device, weights_only=False)
+            checkpoint_path = Path(init_checkpoint)
+            if not checkpoint_path.is_absolute() and not checkpoint_path.exists():
+                checkpoint_path = REPO_ROOT / checkpoint_path
+            state = torch.load(checkpoint_path, map_location=self.device, weights_only=False)
             networks = state.get("networks", state)
             if "policy" in networks:
                 self.policy.load_state_dict(networks["policy"], strict=False)
