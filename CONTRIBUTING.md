@@ -125,7 +125,7 @@ If you changed the bridge or C# simulation, open Unity, enter Play mode with
 `Training.unity`, and run the live bridge check in a second terminal:
 
 ```bash
-python/.venv/bin/python scripts/check_bridge.py --host 127.0.0.1 --port 55001
+python/.venv/bin/python scripts/check_bridge.py --host 127.0.0.1 --port 55002
 ```
 
 `check_bridge.py` reads `python/configs/local_remote.yaml` by default when that

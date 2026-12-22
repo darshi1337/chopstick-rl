@@ -30,6 +30,9 @@ namespace Chopstick.Communication
         public float reward_angular;
         public float reward_fuel;
         public float reward_time;
+        public float reward_descent;
+        public float reward_lateral_velocity;
+        public float reward_action;
         public float reward_terminal;
         public float episode_reward;
     }

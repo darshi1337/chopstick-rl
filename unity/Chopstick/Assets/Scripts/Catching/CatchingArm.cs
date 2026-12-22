@@ -14,6 +14,9 @@ namespace Chopstick.Catching
         private bool positiveSide;
         private float targetAngle;
         private float currentAngle;
+        private Quaternion restLocalRotation = Quaternion.identity;
+
+        public bool ManualStepping { get; set; }
 
         public bool IsEngaged
         {
@@ -33,6 +36,7 @@ namespace Chopstick.Catching
             pivot = pivotTransform;
             tip = tipTransform;
             positiveSide = isPositiveSide;
+            restLocalRotation = pivot.localRotation;
             ResetArm();
         }
 
@@ -73,18 +77,34 @@ namespace Chopstick.Catching
 
         private void Update()
         {
-            if (config == null || pivot == null)
+            if (ManualStepping || config == null || pivot == null)
+            {
+                return;
+            }
+            Step(Time.deltaTime);
+        }
+
+        public void Step(float dt)
+        {
+            if (config == null || pivot == null || dt <= 0f)
             {
                 return;
             }
             currentAngle = Mathf.MoveTowards(
-                currentAngle, targetAngle, config.armSpeedDegreesPerSecond * Time.deltaTime);
+                currentAngle, targetAngle, config.armSpeedDegreesPerSecond * dt);
             ApplyRotation();
         }
 
         private void ApplyRotation()
         {
-            pivot.localRotation = Quaternion.Euler(0f, currentAngle, 0f);
+            // Preserve the FBX import rest orientation and hinge the arm around
+            // the world vertical axis through the pivot.
+            Quaternion parentRotation = pivot.parent != null
+                ? pivot.parent.rotation
+                : Quaternion.identity;
+            Quaternion hinge = Quaternion.AngleAxis(-currentAngle, Vector3.up);
+            pivot.localRotation =
+                Quaternion.Inverse(parentRotation) * hinge * parentRotation * restLocalRotation;
         }
     }
 }

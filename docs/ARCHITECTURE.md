@@ -95,7 +95,8 @@ The bridge is intentionally **not** built on `mlagents-envs`:
 
 Protocol (implemented in Phase 5):
 
-- Transport: UDP on `127.0.0.1:55001` (configurable port per worker).
+- Transport: UDP on `127.0.0.1:55002` (configurable with
+  `environment.unity_port` and per worker).
 - Request: `{episode_id, step_index, action, reset, seed}`.
 - Response: `{episode_id, step_index, observation, reward, terminated, truncated, info}`.
 - Observations are float arrays normalized by documented constants; `info` carries

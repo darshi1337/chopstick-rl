@@ -16,7 +16,7 @@ environment:
   # algorithm validation. Real Unity interaction is required for final results.
   use_unity: true
   unity_host: 127.0.0.1
-  unity_port: 55001
+  unity_port: 55002
   time_scale: 1.0
   control_mode: continuous # continuous | discrete
   observation_mode: numerical

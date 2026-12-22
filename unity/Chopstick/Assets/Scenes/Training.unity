@@ -459,6 +459,7 @@ GameObject:
   - component: {fileID: 338792080}
   - component: {fileID: 338792079}
   - component: {fileID: 338792078}
+  - component: {fileID: 338792081}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -507,7 +508,7 @@ Camera:
     height: 1
   near clip plane: 0.3
   far clip plane: 2000
-  field of view: 55
+  field of view: 60
   orthographic: 0
   orthographic size: 5
   m_Depth: 0
@@ -534,12 +535,28 @@ Transform:
   m_GameObject: {fileID: 338792077}
   serializedVersion: 2
   m_LocalRotation: {x: -0.02366271, y: 0.9481946, z: -0.07276719, w: -0.30833754}
-  m_LocalPosition: {x: 90, y: 95, z: 110}
+  m_LocalPosition: {x: 103, y: 560, z: 165}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &338792081
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 338792077}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1b2c3d4e5f60718293a4b5c6d7e8f90, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Chopstick.Environment.FollowCamera
+  targetName: SuperHeavy
+  offset: {x: 85, y: 60, z: 165}
+  lookOffset: {x: 0, y: 32, z: 0}
+  fieldOfView: 60
 --- !u!1 &590665972
 GameObject:
   m_ObjectHideFlags: 0
@@ -570,7 +587,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 276adb7d8c3fef9b99a08e40a693dd8b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Chopstick.Communication.ChopstickBridge
-  port: 55001
+  port: 55002
   episodeConfig: {fileID: 11400000, guid: a85cde7a1f630ab99ad1e4a9028f884d, type: 2}
 --- !u!114 &590665974
 MonoBehaviour:
