@@ -6,16 +6,17 @@ from typing import Any
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 
 from chopstick_rl.algorithms.base import BaseAgent
 from chopstick_rl.algorithms.common import RolloutBuffer
-from chopstick_rl.networks.continuous_policy import SquashedGaussianPolicy
+from chopstick_rl.networks.continuous_policy import ACTION_DIM, SquashedGaussianPolicy
 from chopstick_rl.networks.mlp import ValueNetwork
 
 DEFAULTS: dict[str, Any] = {
     "learning_rate": 3e-4,
-    "gamma": 0.99,
-    "gae_lambda": 0.95,
+    "gamma": 0.999,
+    "gae_lambda": 0.98,
     "clip_epsilon": 0.2,
     "value_coefficient": 0.5,
     "entropy_coefficient": 0.01,
@@ -23,6 +24,13 @@ DEFAULTS: dict[str, Any] = {
     "minibatch_size": 64,
     "hidden_sizes": (128, 128),
     "max_steps": 2000,
+    "log_std_init": -0.5,
+    "action_scale": None,
+    "zero_init_policy": False,
+    "max_grad_norm": 10.0,
+    "observation_scale": None,
+    "init_checkpoint": None,
+    "bc_coefficient": 0.0,
 }
 
 
@@ -43,8 +51,16 @@ class PPOAgent(BaseAgent):
         settings.update(self.config)
         self.config = settings
         self.policy = SquashedGaussianPolicy(
-            self.observation_dim, settings["hidden_sizes"]
+            self.observation_dim,
+            settings["hidden_sizes"],
+            log_std_init=settings["log_std_init"],
+            action_scale=settings["action_scale"],
         ).to(self.device)
+        if settings.get("zero_init_policy", False):
+            last_layer = self.policy.mean_net.network[-1]
+            with torch.no_grad():
+                last_layer.weight.zero_()
+                last_layer.bias.zero_()
         self.value_network = ValueNetwork(
             self.observation_dim, settings["hidden_sizes"]
         ).to(self.device)
@@ -55,9 +71,50 @@ class PPOAgent(BaseAgent):
         self.buffer = RolloutBuffer()
         self.last_loss = 0.0
 
+        scale = settings.get("observation_scale")
+        if scale is not None:
+            values = [float(value) for value in scale]
+            if len(values) != self.observation_dim:
+                raise ValueError(
+                    f"observation_scale must have {self.observation_dim} values, got {len(values)}"
+                )
+            self.observation_scale = torch.tensor(values, dtype=torch.float32, device=self.device)
+        else:
+            self.observation_scale = None
+
+        self.reference_mean_net = None
+        init_checkpoint = settings.get("init_checkpoint")
+        if init_checkpoint:
+            state = torch.load(init_checkpoint, map_location=self.device, weights_only=False)
+            networks = state.get("networks", state)
+            if "policy" in networks:
+                self.policy.load_state_dict(networks["policy"], strict=False)
+                import copy
+                self.reference_mean_net = copy.deepcopy(self.policy.mean_net).to(self.device)
+                self.reference_mean_net.eval()
+                for parameter in self.reference_mean_net.parameters():
+                    parameter.requires_grad_(False)
+            # Re-apply configured exploration std after loading BC weights: the
+            # demonstration checkpoint stores a std suited to cloning, not PPO.
+            log_std = settings["log_std_init"]
+            if isinstance(log_std, (list, tuple)):
+                values = torch.tensor([float(value) for value in log_std], dtype=torch.float32)
+            else:
+                values = torch.full((ACTION_DIM,), float(log_std), dtype=torch.float32)
+            with torch.no_grad():
+                self.policy.log_std.copy_(values.to(self.device))
+
+    def _scaled_tensor(self, observation: np.ndarray) -> torch.Tensor:
+        tensor = torch.as_tensor(
+            observation, dtype=torch.float32, device=self.device
+        ).unsqueeze(0)
+        if self.observation_scale is not None:
+            tensor = tensor * self.observation_scale
+        return tensor
+
     def act(self, observation: np.ndarray, deterministic: bool = False) -> np.ndarray:
         """Sample an action and cache its value estimate."""
-        tensor = torch.as_tensor(observation, dtype=torch.float32, device=self.device).unsqueeze(0)
+        tensor = self._scaled_tensor(observation)
         with torch.no_grad():
             action, _ = self.policy.sample(tensor, deterministic=deterministic)
             self._last_value = float(self.value_network(tensor).item())
@@ -72,7 +129,7 @@ class PPOAgent(BaseAgent):
         info: dict[str, Any] = {}
         for _ in range(int(self.config["max_steps"])):
             action = self.act(observation, deterministic=not explore)
-            tensor = torch.as_tensor(observation, dtype=torch.float32, device=self.device).unsqueeze(0)
+            tensor = self._scaled_tensor(observation)
             action_tensor = torch.as_tensor(action, dtype=torch.float32, device=self.device).unsqueeze(0)
             with torch.no_grad():
                 log_probability = float(self.policy.log_prob(tensor, action_tensor).item())
@@ -94,9 +151,7 @@ class PPOAgent(BaseAgent):
         # the actual final observation, not from the observation before the step.
         last_value = 0.0
         if truncated and not terminated and self.buffer.rewards:
-            final_tensor = torch.as_tensor(
-                observation, dtype=torch.float32, device=self.device
-            ).unsqueeze(0)
+            final_tensor = self._scaled_tensor(observation)
             with torch.no_grad():
                 last_value = float(self.value_network(final_tensor).item())
         if self.buffer.rewards:
@@ -131,17 +186,20 @@ class PPOAgent(BaseAgent):
             advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
 
         minibatch = max(1, int(self.config["minibatch_size"]))
+        batch_count = observations.shape[0]
         for _ in range(int(self.config["epochs"])):
-            for start in range(0, observations.shape[0], minibatch):
-                stop = start + minibatch
-                obs_batch = observations[start:stop]
-                act_batch = actions[start:stop]
-                old_batch = old_log_probabilities[start:stop]
-                adv_batch = advantages[start:stop]
-                ret_batch = returns[start:stop]
+            order = torch.randperm(batch_count, device=self.device)
+            for start in range(0, batch_count, minibatch):
+                indices = order[start : start + minibatch]
+                obs_batch = observations[indices]
+                act_batch = actions[indices]
+                old_batch = old_log_probabilities[indices]
+                adv_batch = advantages[indices]
+                ret_batch = returns[indices]
 
                 log_probabilities = self.policy.log_prob(obs_batch, act_batch)
-                ratio = torch.exp(log_probabilities - old_batch)
+                log_ratio = torch.clamp(log_probabilities - old_batch, -20.0, 20.0)
+                ratio = torch.exp(log_ratio)
                 clip = float(self.config["clip_epsilon"])
                 surrogate = torch.min(
                     ratio * adv_batch,
@@ -155,9 +213,17 @@ class PPOAgent(BaseAgent):
                     + float(self.config["value_coefficient"]) * value_loss
                     - float(self.config["entropy_coefficient"]) * entropy
                 )
+                bc_coefficient = float(self.config.get("bc_coefficient", 0.0))
+                if bc_coefficient and self.reference_mean_net is not None:
+                    mean = self.policy.mean_net(obs_batch)
+                    with torch.no_grad():
+                        reference = self.reference_mean_net(obs_batch)
+                    loss = loss + bc_coefficient * F.mse_loss(mean, reference)
                 self.optimizer.zero_grad()
                 loss.backward()
-                torch.nn.utils.clip_grad_norm_(self.policy.parameters(), 10.0)
+                max_grad_norm = float(self.config.get("max_grad_norm", 10.0))
+                torch.nn.utils.clip_grad_norm_(self.policy.parameters(), max_grad_norm)
+                torch.nn.utils.clip_grad_norm_(self.value_network.parameters(), max_grad_norm)
                 self.optimizer.step()
                 self.last_loss = float(loss.item())
         return self.last_loss
