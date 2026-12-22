@@ -36,6 +36,15 @@ unity/Chopstick/.vs/
 unity/Chopstick/*.csproj
 unity/Chopstick/*.sln
 *.meta.bak
+unity/Chopstick/Assets/_Recovery/
+unity/Chopstick/Assets/_Recovery.meta
+unity/Chopstick/Assets/Scripts/Editor/AutoPlay.cs
+unity/Chopstick/Assets/Scripts/Editor/AutoPlay.cs.meta
+unity/Chopstick/Assets/Scripts/Environment/LandingRecorder.cs
+unity/Chopstick/Assets/Scripts/Environment/LandingRecorder.cs.meta
+
+# Local demo recordings
+/unity_landing.mp4
 
 # Blender
 *.blend1
