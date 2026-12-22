@@ -13,18 +13,33 @@ MonoBehaviour:
   m_Name: EpisodeConfig
   m_EditorClassIdentifier: Assembly-CSharp::Chopstick.Environment.EpisodeConfig
   maxEpisodeSteps: 2000
-  progressWeight: 10
-  horizontalWeight: 2
-  orientationWeight: 2
-  velocityWeight: 1
-  angularWeight: 0.5
+  progressWeight: 500
+  horizontalWeight: 10
+  horizontalSlowdownGain: 20
+  orientationWeight: 20
+  velocityWeight: 0.05
+  angularWeight: 100
   fuelWeight: 0.0001
-  timePenalty: 0.01
-  catchReward: 1000
-  crashPenalty: 200
-  unsafePenalty: 150
-  missPenalty: 100
-  timeoutPenalty: 50
+  timePenalty: 5
+  slowdownGain: 40
+  slowdownRange: 150
+  descentWeight: 2
+  descentVmax: 45
+  descentBrake: 4
+  descentFinalH: 6
+  descentFinalK: 0.5
+  descentScale: 20
+  descentErrCap: 16
+  lateralVelocityWeight: 2
+  lateralVelocityGain: 0.08
+  lateralVelocityMax: 10
+  lateralVelocityScale: 10
+  rewardScale: 0.01
+  catchReward: 20000
+  crashPenalty: 20000
+  unsafePenalty: 20000
+  missPenalty: 20000
+  timeoutPenalty: 5000
   positionScale: 100
   velocityScale: 100
   angularScale: 5

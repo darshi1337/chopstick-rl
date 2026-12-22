@@ -93,8 +93,10 @@ learner updates. Specifically:
 - On both `reset()` and `step()`, `info` must be a mapping containing all 16
   documented keys (`observation_version == 2`, boolean `catch_success`, string
   `termination_reason`, and finite real values for `position_error`,
-  `relative_velocity`, `orientation_error`, `fuel_used`, the eight reward
-  components, and `episode_reward`). Extra keys are preserved.
+  `relative_velocity`, `orientation_error`, `fuel_used`, the eight required
+  reward components, and `episode_reward`). Three extra reward components
+  (`reward_descent`, `reward_lateral_velocity`, `reward_action`) complete the
+  Unity breakdown. Extra keys are preserved.
 - Failed validation never overwrites `get_observation()`.
 
 ## Action space
@@ -127,22 +129,34 @@ it through `SetControlSource(IControlSource)`.
 
 ## Reward function (implemented in Unity and mirrored by the mock)
 
-Let $d_t=\lVert \mathbf p_t-\mathbf p_{\text{target}}\rVert$,
-$\mathbf p_t^{xy}$ the horizontal position, $\theta_t$ the angle between the
-booster's up-axis and the target up-axis, and $\Delta f_t$ the fuel consumed
-this step. The per-step reward is:
+Let $d_t=\lVert \mathbf p_t-\mathbf p_{\text{target}}\rVert$ be the distance from
+the catch-pin midpoint to the target, $h_t$ the pin height above the arms,
+$\theta_t$ the tilt in radians, and $\Delta f_t$ the fuel consumed this step.
+Let $n_t=\max(0,1-d_t/150)$. The proximity factor is
+$q_t=1+20n_t$ for horizontal error and $1+40n_t$ for speed. The desired
+descent speed is $v^{\text{des}}_y=-\min(45,\sqrt{8h_t})$ above 6 m and
+$-\min(1.2,0.5h_t)$ below it. The per-step reward (before multiplying by
+`rewardScale = 0.01`) is:
 
 $$
 \begin{aligned}
-r_t = {} & w_p \frac{d_{t-1}-d_t}{s_p} \\
-        &- w_h \frac{\lVert \mathbf p_t^{xy}-\mathbf p_{\text{target}}^{xy}\rVert}{s_p}
-        - w_o \bigl(1-\cos\theta_t\bigr)
-        - w_v \frac{\lVert \mathbf v_t-\mathbf v_{\text{target}}\rVert}{s_v} \\
-        &- w_\omega \frac{\lVert \boldsymbol\omega_t\rVert}{s_\omega}
-        - w_f \Delta f_t
-        - w_{\text{time}}
+r_t = {} & 500 \frac{d_{t-1}-d_t}{100} \\
+        &- 10 \frac{\lVert \mathbf p_t^{xy}-\mathbf p_{\text{target}}^{xy}\rVert}{100} q_t
+        - 20 \theta_t
+        - 0.05 \frac{\lVert \mathbf v_t\rVert}{100} (1+40n_t) \\
+        &- 100 \frac{\lVert \boldsymbol\omega_t\rVert}{5}
+        - 0.0001 \Delta f_t
+        - 5
+        - 2 \min\!\left(\left(\frac{\max(0,v^{\text{des}}_y-v_{y,t})}{20}\right)^2, 16\right) \\
+        &- 2 \frac{|v_{x,t}-v^{\text{des}}_x|+|v_{z,t}-v^{\text{des}}_z|}{10}
 \end{aligned}
 $$
+
+where $v^{\text{des}}_x=\operatorname{clip}(0.08(18-p_{x,t}),-10,10)$ and
+$v^{\text{des}}_z=\operatorname{clip}(0.08(-p_{z,t}),-10,10)$. The descent
+penalty is one-sided: it only charges descent faster than the braking curve,
+so the initial high-altitude state is not heavily penalized. Progress is
+potential-based; the time penalty removes the slow-descent plateau.
 
 Terminal contributions:
 
@@ -180,7 +194,10 @@ or loss of control beyond a configurable threshold.
 `orientation_error`, `fuel_used`, `termination_reason`, `episode_reward` and the
 reward breakdown (`reward_progress`, `reward_alignment`, `reward_orientation`,
 `reward_velocity`, `reward_angular`, `reward_fuel`, `reward_time`,
-`reward_terminal`).
+`reward_descent`, `reward_lateral_velocity`, `reward_action`,
+`reward_terminal`). All reported reward components are already multiplied by
+`rewardScale` (the terminal component also includes its scaled terminal
+reward), so they sum to the returned scalar `reward`.
 `position_error`, `relative_velocity` and `orientation_error` are reported from
 the **live state on every step**; catch-only validator results replace them on
 success. This keeps comparison metrics meaningful for failed episodes too.
@@ -188,7 +205,9 @@ success. This keeps comparison metrics meaningful for failed episodes too.
 Phase 4 implements the validator in `Scripts/Catching/CatchValidator.cs`. It
 checks arm-tip/hardpoint distance, vertical and horizontal alignment, tilt,
 relative and angular velocity, arm engagement, a dwell time and the absence of
-unsafe tower contact. All conditions must hold; a tower touch alone sets
+unsafe tower contact. Alignment tolerances are 2.8 m tip distance, 2.0 m
+vertical and 2.0 m horizontal (`CatchConfig.asset`); safety limits remain
+6° tilt, 4 m/s catch speed and 12°/s angular rate. All conditions must hold; a tower touch alone sets
 `unsafe_contact` and a failure reason, never `catch_success=True`. Arm state and
 engagement flags are exposed through `GetArmState()` for the observation vector.
 

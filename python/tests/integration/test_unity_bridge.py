@@ -164,6 +164,9 @@ def test_mock_reward_components_and_arm_state_match_the_contract() -> None:
                 "reward_angular",
                 "reward_fuel",
                 "reward_time",
+                "reward_descent",
+                "reward_lateral_velocity",
+                "reward_action",
                 "reward_terminal",
             )
         )

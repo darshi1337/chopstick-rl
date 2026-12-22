@@ -211,7 +211,8 @@ Every response includes an `info` mapping. The current keys are:
 | `position_error`, `relative_velocity`, `orientation_error` | Catch/terminal diagnostics. |
 | `fuel_used` | Propellant consumed in the episode. |
 | `termination_reason` | `catch_validated`, `unsafe_tower_contact`, `crash`, `timeout`, or empty. |
-| `reward_progress`, `reward_alignment`, `reward_orientation`, `reward_velocity`, `reward_angular`, `reward_fuel`, `reward_time`, `reward_terminal` | Independent reward components; they sum to the step reward. |
+| `reward_progress`, `reward_alignment`, `reward_orientation`, `reward_velocity`, `reward_angular`, `reward_fuel`, `reward_time`, `reward_terminal` | Eight required reward components. |
+| `reward_descent`, `reward_lateral_velocity`, `reward_action` | Extra reward components. All 11 components sum to the step reward; `reward_descent` and `reward_lateral_velocity` are nonzero in Unity and the mock. |
 | `episode_reward` | Cumulative reward for the current episode. |
 
 Algorithms must not parse Unity internals. Everything public travels through

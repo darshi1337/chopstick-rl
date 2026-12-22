@@ -13,6 +13,8 @@ namespace Chopstick.Environment
         private RocketPhysics rocket;
         private Rigidbody body;
         private Vector3 targetCenter;
+        private Transform positivePin;
+        private Transform negativePin;
         private float previousDistance;
         private float previousFuel;
 
@@ -26,7 +28,10 @@ namespace Chopstick.Environment
         public float AngularReward { get; private set; }
         public float FuelReward { get; private set; }
         public float TimeReward { get; private set; }
+        public float DescentReward { get; private set; }
+        public float LateralVelocityReward { get; private set; }
         public float LastDistance { get; private set; }
+        public float Scale { get { return config != null ? config.rewardScale : 1f; } }
 
         public void Configure(
             EpisodeConfig episodeConfig,
@@ -37,6 +42,8 @@ namespace Chopstick.Environment
             rocket = rocketPhysics;
             body = rocketPhysics.GetComponent<Rigidbody>();
             targetCenter = catchTarget;
+            positivePin = rocket != null ? FindPin(rocket.transform, "Rocket_CatchPin_PosY") : null;
+            negativePin = rocket != null ? FindPin(rocket.transform, "Rocket_CatchPin_NegY") : null;
             Reset();
         }
 
@@ -52,6 +59,8 @@ namespace Chopstick.Environment
             AngularReward = 0f;
             FuelReward = 0f;
             TimeReward = 0f;
+            DescentReward = 0f;
+            LateralVelocityReward = 0f;
             if (config == null || body == null)
             {
                 return;
@@ -68,31 +77,75 @@ namespace Chopstick.Environment
                 return 0f;
             }
 
-            float distance = Vector3.Distance(PinPosition(), targetCenter);
-            float velocity = body.linearVelocity.magnitude;
+            Vector3 pin = PinPosition();
+            float distance = Vector3.Distance(pin, targetCenter);
+            float speed = body.linearVelocity.magnitude;
             float angular = body.angularVelocity.magnitude;
-            float tilt = Vector3.Angle(rocket.transform.up, Vector3.up);
+            float tiltRad = Vector3.Angle(rocket.transform.up, Vector3.up) * Mathf.Deg2Rad;
             float fuel = rocket != null ? rocket.FuelRemaining : 0f;
             float fuelDelta = Mathf.Max(0f, previousFuel - fuel);
 
             ProgressReward = config.progressWeight * (previousDistance - distance)
                 / config.positionScale;
-            Vector2 offset = new Vector2(
-                rocket.transform.position.x - targetCenter.x,
-                rocket.transform.position.z - targetCenter.z);
-            HorizontalReward = -config.horizontalWeight * offset.magnitude / config.positionScale;
-            OrientationReward = -config.orientationWeight * (1f - Mathf.Cos(tilt * Mathf.Deg2Rad));
-            VelocityReward = -config.velocityWeight * velocity / config.velocityScale;
+            float horizontalError = Mathf.Sqrt(
+                (pin.x - targetCenter.x) * (pin.x - targetCenter.x)
+                + (pin.z - targetCenter.z) * (pin.z - targetCenter.z));
+            float near = Mathf.Clamp01(
+                1f - distance / Mathf.Max(1f, config.slowdownRange));
+            HorizontalReward = -config.horizontalWeight * horizontalError
+                / config.positionScale * (1f + config.horizontalSlowdownGain * near);
+            OrientationReward = -config.orientationWeight * tiltRad;
+            VelocityReward = -config.velocityWeight * speed / config.velocityScale
+                * (1f + config.slowdownGain * near);
             AngularReward = -config.angularWeight * angular / config.angularScale;
             FuelReward = -config.fuelWeight * fuelDelta;
             TimeReward = -config.timePenalty;
 
+            // One-sided quadratic penalty for descending faster than the braking
+            // curve. Avoids penalizing the high-altitude start while discouraging
+            // dives that cannot brake before the catch arms.
+            float height = pin.y - targetCenter.y;
+            float desiredVy;
+            if (height > config.descentFinalH)
+            {
+                desiredVy = -Mathf.Min(
+                    config.descentVmax,
+                    Mathf.Sqrt(Mathf.Max(0f, 2f * config.descentBrake * height)));
+            }
+            else
+            {
+                desiredVy = -Mathf.Clamp(
+                    config.descentFinalK * Mathf.Max(height, 0f), 0f, 1.2f);
+            }
+            if (height < -0.5f)
+            {
+                desiredVy = Mathf.Clamp(-0.5f * height, 0f, 2f);
+            }
+            float scale = Mathf.Max(1e-6f, config.descentScale);
+            float over = Mathf.Max(0f, desiredVy - body.linearVelocity.y) / scale;
+            DescentReward = -config.descentWeight * Mathf.Min(
+                over * over, config.descentErrCap);
+
+            float desiredVx = Mathf.Clamp(
+                config.lateralVelocityGain * (targetCenter.x - pin.x),
+                -config.lateralVelocityMax, config.lateralVelocityMax);
+            float desiredVz = Mathf.Clamp(
+                config.lateralVelocityGain * (targetCenter.z - pin.z),
+                -config.lateralVelocityMax, config.lateralVelocityMax);
+            LateralVelocityReward = -config.lateralVelocityWeight * (
+                Mathf.Abs(body.linearVelocity.x - desiredVx)
+                + Mathf.Abs(body.linearVelocity.z - desiredVz))
+                / config.lateralVelocityScale;
+
+            float raw = ProgressReward + HorizontalReward + OrientationReward
+                + VelocityReward + AngularReward + FuelReward + TimeReward
+                + DescentReward + LateralVelocityReward;
+            StepReward = raw * config.rewardScale;
+            EpisodeReward += StepReward;
+
             previousDistance = distance;
             LastDistance = distance;
             previousFuel = fuel;
-            StepReward = ProgressReward + HorizontalReward + OrientationReward
-                + VelocityReward + AngularReward + FuelReward + TimeReward;
-            EpisodeReward += StepReward;
             return StepReward;
         }
 
@@ -102,18 +155,47 @@ namespace Chopstick.Environment
             {
                 return;
             }
-            TerminalReward = reason == "catch_validated" ? config.catchReward
+            float raw = reason == "catch_validated" ? config.catchReward
                 : reason == "crash" ? -config.crashPenalty
                 : reason == "unsafe_tower_contact" ? -config.unsafePenalty
                 : reason == "timeout" ? -config.timeoutPenalty
                 : -config.missPenalty;
+            TerminalReward = raw * config.rewardScale;
             EpisodeReward += TerminalReward;
         }
 
-        private static Vector3 PinPosition()
+        private static Transform FindPin(Transform root, string name)
         {
-            GameObject pin = GameObject.Find("Rocket_CatchPin_PosY");
-            return pin != null ? pin.transform.position : Vector3.zero;
+            Transform direct = root.Find(name);
+            if (direct != null)
+            {
+                return direct;
+            }
+            GameObject found = GameObject.Find(name);
+            return found != null ? found.transform : null;
+        }
+
+        private Vector3 PinPosition()
+        {
+            if (positivePin != null && negativePin != null)
+            {
+                // The two catch pins straddle the booster centerline; use their
+                // midpoint so the horizontal target matches the tower center.
+                return (positivePin.position + negativePin.position) * 0.5f;
+            }
+            if (positivePin != null)
+            {
+                return positivePin.position;
+            }
+            if (negativePin != null)
+            {
+                return negativePin.position;
+            }
+            if (rocket != null)
+            {
+                return rocket.transform.position + rocket.transform.up * 66f;
+            }
+            return Vector3.zero;
         }
     }
 }

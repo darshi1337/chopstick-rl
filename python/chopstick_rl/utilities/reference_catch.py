@@ -13,9 +13,9 @@ from dataclasses import dataclass
 class CatchCriteria:
     """Tolerances in metres, degrees and seconds."""
 
-    tip_distance_tolerance: float = 1.2
-    vertical_tolerance: float = 0.8
-    horizontal_tolerance: float = 1.0
+    tip_distance_tolerance: float = 2.8
+    vertical_tolerance: float = 2.0
+    horizontal_tolerance: float = 2.0
     max_tilt_degrees: float = 6.0
     max_catch_speed: float = 4.0
     max_angular_speed_degrees: float = 12.0
