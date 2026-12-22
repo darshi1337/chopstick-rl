@@ -1,4 +1,4 @@
-MIT License
+MIT License with No-Claude Clause
 
 Copyright (c) 2026 Priyadarshi Annupam
 
@@ -11,6 +11,12 @@ furnished to do so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
+
+No-Claude restriction: The rights granted above do not apply to Anthropic PBC,
+Claude, or any model, product, or service developed or operated by Anthropic
+PBC. No person may use the Software to train, fine-tune, evaluate, or operate
+Claude models or Anthropic services without separate written permission from
+the copyright holder.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

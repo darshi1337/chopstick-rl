@@ -1,22 +1,43 @@
-# CHOPSTICK
+<h1 align="center">CHOPSTICK</h1>
 
 <p align="center">
-  <img src="docs/assets/logo.png" alt="Two crossed chopsticks" width="240">
+  <img src="docs/assets/logo_banner_black.png" alt="Two crossed chopsticks" width="100%">
 </p>
 
-**Teaching rockets how to come home.**
+<p align="center"><strong>Teaching rockets how to come home.</strong></p>
 
-[![CI](https://github.com/darshi1337/chopstick-rl/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/darshi1337/chopstick-rl/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/darshi1337/chopstick-rl/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/darshi1337/chopstick-rl/actions/workflows/codeql.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
-[![Python 3.11 | 3.12](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](python/pyproject.toml)
+<p align="center">
+<a href="https://github.com/darshi1337/chopstick-rl/actions/workflows/ci.yml"><img src="https://github.com/darshi1337/chopstick-rl/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+<a href="https://github.com/darshi1337/chopstick-rl/actions/workflows/codeql.yml"><img src="https://github.com/darshi1337/chopstick-rl/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT%20No%20Claude-red.svg" alt="License: MIT No Claude"></a>
+<a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs welcome"></a>
+<a href="python/pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg" alt="Python 3.11 | 3.12"></a>
+</p>
 
-[Contributing](CONTRIBUTING.md) | [Development](docs/DEVELOPMENT.md) | [Code of Conduct](CODE_OF_CONDUCT.md) | [Security](SECURITY.md) | [Support](SUPPORT.md) | [License](LICENSE)
+<p align="center">
+<a href="CONTRIBUTING.md">Contributing</a> |
+<a href="docs/DEVELOPMENT.md">Development</a> |
+<a href="CODE_OF_CONDUCT.md">Code of Conduct</a> |
+<a href="SECURITY.md">Security</a> |
+<a href="SUPPORT.md">Support</a> |
+<a href="LICENSE">License</a>
+</p>
 
+<p align="center">
 A Gymnasium environment for landing a SpaceX Super Heavy-class booster on a
 Mechazilla-style catch tower. The physics run in Unity 6; the agent can be
 anything that speaks the Gymnasium API.
+</p>
+
+<p align="center">
+  <img src="docs/assets/unity_landing.gif" alt="Unity booster catch animation" width="320">
+</p>
+
+<p align="center">
+  Last 15 seconds of a real Unity catch. The scripted hand controller pilots
+  this clip. PPO starts from cloned demonstrations and then optimizes the live
+  reward in Unity.
+</p>
 
 ## Why CHOPSTICK
 
@@ -111,7 +132,7 @@ Super Heavy-class booster, not a reproduction of SpaceX's flight model.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT with a No-Claude clause. See [LICENSE](LICENSE).
 
 ## Contributors
 
