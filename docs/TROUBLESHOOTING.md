@@ -44,8 +44,8 @@ again. Do not delete `python/.venv` before you save any local fix.
 1. Open `unity/Chopstick/Assets/Scenes/Training.unity`.
 2. Enter Play mode.
 3. Check that the Unity console shows the bridge listening on the expected port.
-4. Run `python/.venv/bin/python scripts/check_bridge.py --host <unity-ip> --port 55001`.
-5. Allow UDP port 55001 through the firewall on the Unity machine.
+4. Run `python/.venv/bin/python scripts/check_bridge.py --host <unity-ip> --port 55002`.
+5. Allow UDP port 55002 through the firewall on the Unity machine.
 
 `check_bridge.py` reads `python/configs/local_remote.yaml` when that file
 exists. Pass `--host` and `--port` to override the file.

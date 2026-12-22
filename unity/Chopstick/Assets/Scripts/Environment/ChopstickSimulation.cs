@@ -21,6 +21,7 @@ namespace Chopstick.Environment
         private CatchValidator validator;
         private ManualKeyboardController manual;
         private IControlSource controlSource;
+        private bool manualStepping;
 
         public RocketPhysics Rocket { get { return rocket; } }
         public WindEnvironment Wind { get { return wind; } }
@@ -78,9 +79,48 @@ namespace Chopstick.Environment
 
         private void FixedUpdate()
         {
+            if (manualStepping)
+            {
+                return;
+            }
             if (rocket != null && controlSource != null)
             {
                 rocket.SetControl(controlSource.GetControl());
+            }
+        }
+
+        public void EnableManualStepping()
+        {
+            manualStepping = true;
+            UnityEngine.Physics.simulationMode = SimulationMode.Script;
+            if (rocket != null)
+            {
+                rocket.ManualStepping = true;
+            }
+            if (validator != null)
+            {
+                validator.ManualStepping = true;
+            }
+        }
+
+        public void Step(float dt)
+        {
+            if (rocket != null && controlSource != null)
+            {
+                rocket.SetControl(controlSource.GetControl());
+            }
+            if (wind != null)
+            {
+                wind.Advance(dt);
+            }
+            if (rocket != null)
+            {
+                rocket.Step(dt);
+            }
+            UnityEngine.Physics.Simulate(dt);
+            if (validator != null)
+            {
+                validator.Step(dt);
             }
         }
 
@@ -98,6 +138,10 @@ namespace Chopstick.Environment
             if (validator != null)
             {
                 validator.ResetCatch();
+            }
+            if (wind != null)
+            {
+                wind.ResetTime();
             }
             if (manual != null)
             {

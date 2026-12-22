@@ -39,7 +39,6 @@ namespace Chopstick.Communication
         private UdpClient sender;
         private Thread listenerThread;
         private ConcurrentQueue<Incoming> queue;
-        private Incoming? pending;
         private int episodeSteps;
         private int episodeId;
         private bool terminalApplied;
@@ -47,6 +46,8 @@ namespace Chopstick.Communication
 
         private void Awake()
         {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 240;
             simulation = FindFirstObjectByType<ChopstickSimulation>();
             if (simulation == null)
             {
@@ -60,6 +61,7 @@ namespace Chopstick.Communication
                 episodeConfig = ScriptableObject.CreateInstance<EpisodeConfig>();
             }
 
+            simulation.EnableManualStepping();
             rocket = simulation.Rocket;
             validator = simulation.Validator;
             wind = simulation.Wind;
@@ -85,16 +87,19 @@ namespace Chopstick.Communication
 
         private void Update()
         {
-            if (pending.HasValue || queue.IsEmpty)
+            if (queue == null)
             {
                 return;
             }
             Incoming incoming;
-            if (!queue.TryDequeue(out incoming))
+            while (queue.TryDequeue(out incoming))
             {
-                return;
+                ProcessIncoming(incoming);
             }
+        }
 
+        private void ProcessIncoming(Incoming incoming)
+        {
             if (!incoming.request.reset &&
                 (incoming.request.episode_id != episodeId ||
                  incoming.request.step_index != episodeSteps))
@@ -106,28 +111,12 @@ namespace Chopstick.Communication
                 return;
             }
 
-            pending = incoming;
             if (incoming.request.reset)
             {
                 DoReset(incoming.request.episode_id, incoming.request.seed);
-            }
-            actions.SetAction(incoming.request.action);
-        }
-
-        private void FixedUpdate()
-        {
-            if (!pending.HasValue)
-            {
-                return;
-            }
-
-            Incoming incoming = pending.Value;
-            BridgeRequest request = incoming.request;
-            if (request.reset)
-            {
                 SendResponse(new BridgeResponse
                 {
-                    episode_id = request.episode_id,
+                    episode_id = incoming.request.episode_id,
                     step_index = 0,
                     observation = observations.Build(),
                     reward = 0f,
@@ -135,10 +124,11 @@ namespace Chopstick.Communication
                     truncated = false,
                     info = BuildInfo(string.Empty),
                 }, incoming.endpoint);
-                pending = null;
                 return;
             }
 
+            actions.SetAction(incoming.request.action);
+            simulation.Step(Time.fixedDeltaTime);
             rewards.ComputeStep();
             episodeSteps++;
 
@@ -160,7 +150,7 @@ namespace Chopstick.Communication
 
             BridgeResponse response = new BridgeResponse
             {
-                episode_id = request.episode_id,
+                episode_id = incoming.request.episode_id,
                 step_index = episodeSteps,
                 observation = observations.Build(),
                 reward = rewards.StepReward + (terminalApplied ? rewards.TerminalReward : 0f),
@@ -168,9 +158,7 @@ namespace Chopstick.Communication
                 truncated = truncated,
                 info = BuildInfo(reason)
             };
-
             SendResponse(response, incoming.endpoint);
-            pending = null;
         }
 
         private void SendResponse(BridgeResponse response, IPEndPoint endpoint)
@@ -196,13 +184,16 @@ namespace Chopstick.Communication
                 fuel_used = simulation.config.propellantMass - rocket.FuelRemaining,
                 observation_version = 2,
                 termination_reason = reason,
-                reward_progress = rewards.ProgressReward,
-                reward_alignment = rewards.HorizontalReward,
-                reward_orientation = rewards.OrientationReward,
-                reward_velocity = rewards.VelocityReward,
-                reward_angular = rewards.AngularReward,
-                reward_fuel = rewards.FuelReward,
-                reward_time = rewards.TimeReward,
+                reward_progress = rewards.ProgressReward * rewards.Scale,
+                reward_alignment = rewards.HorizontalReward * rewards.Scale,
+                reward_orientation = rewards.OrientationReward * rewards.Scale,
+                reward_velocity = rewards.VelocityReward * rewards.Scale,
+                reward_angular = rewards.AngularReward * rewards.Scale,
+                reward_fuel = rewards.FuelReward * rewards.Scale,
+                reward_time = rewards.TimeReward * rewards.Scale,
+                reward_descent = rewards.DescentReward * rewards.Scale,
+                reward_lateral_velocity = rewards.LateralVelocityReward * rewards.Scale,
+                reward_action = 0f,
                 reward_terminal = rewards.TerminalReward,
                 episode_reward = rewards.EpisodeReward
             };

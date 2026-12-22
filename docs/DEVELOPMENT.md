@@ -74,6 +74,9 @@ consecutive (`55001`-`55004`), seeds are `base_seed + worker_id`, and output
 directories are `worker_<id>_seed_<seed>` under `--output-root`. Duplicate
 ports, seeds or output directories are rejected with a non-zero exit status.
 
+A single Unity Editor session uses `environment.unity_port: 55002` in
+`python/configs/base.yaml`. Change that field if the port is in use.
+
 To create the matching environments in Python (illustrative Unity-client
 snippet; pass `use_mock=True` for a local smoke run):
 

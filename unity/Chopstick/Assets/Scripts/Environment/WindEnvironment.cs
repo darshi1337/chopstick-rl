@@ -10,6 +10,9 @@ namespace Chopstick.Environment
     {
         private RocketPhysicsConfig config;
         private float noiseOffset;
+        private float simulationTime;
+
+        public float SimulationTime { get { return simulationTime; } }
 
         public void Configure(RocketPhysicsConfig physicsConfig)
         {
@@ -20,6 +23,16 @@ namespace Chopstick.Environment
         public void SetSeed(int seed)
         {
             noiseOffset = seed * 0.017f;
+        }
+
+        public void ResetTime()
+        {
+            simulationTime = 0f;
+        }
+
+        public void Advance(float dt)
+        {
+            simulationTime += Mathf.Max(0f, dt);
         }
 
         public Vector3 Sample(float time)

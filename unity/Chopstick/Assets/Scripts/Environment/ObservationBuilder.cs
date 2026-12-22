@@ -82,7 +82,7 @@ namespace Chopstick.Environment
             observation[28] = arms[1];
             observation[29] = arms[2];
 
-            Vector3 windVector = wind != null ? wind.Sample(Time.time) : Vector3.zero;
+            Vector3 windVector = wind != null ? wind.Sample(wind.SimulationTime) : Vector3.zero;
             observation[30] = windVector.x / maxWindSpeed;
             observation[31] = windVector.y / maxWindSpeed;
             observation[32] = windVector.z / maxWindSpeed;

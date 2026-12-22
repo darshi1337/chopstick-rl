@@ -37,6 +37,7 @@ namespace Chopstick.Physics
         private float finYawDegrees;
 
         public float FuelRemaining { get { return fuel; } }
+        public bool ManualStepping { get; set; }
         public float FuelFraction
         {
             get { return config != null && config.propellantMass > 0f ? fuel / config.propellantMass : 0f; }
@@ -114,12 +115,20 @@ namespace Chopstick.Physics
 
         private void FixedUpdate()
         {
-            if (config == null || body == null)
+            if (ManualStepping)
+            {
+                return;
+            }
+            Step(Time.fixedDeltaTime);
+        }
+
+        public void Step(float dt)
+        {
+            if (config == null || body == null || dt <= 0f)
             {
                 return;
             }
 
-            float dt = Time.fixedDeltaTime;
             UpdateEngineState(dt);
             UpdateGimbal(dt);
             UpdateFins(dt);
@@ -131,7 +140,7 @@ namespace Chopstick.Physics
             body.inertiaTensor = config.inertiaTensor;
 
             Vector3 gravityForce = config.gravity * body.mass;
-            CurrentWind = wind != null ? wind.Sample(Time.time) : Vector3.zero;
+            CurrentWind = wind != null ? wind.Sample(wind.SimulationTime) : Vector3.zero;
             Vector3 relativeVelocity = body.linearVelocity - CurrentWind;
             AirDensity = config.seaLevelDensity * Mathf.Exp(-Altitude / config.densityScaleHeight);
             DynamicPressure = 0.5f * AirDensity * relativeVelocity.sqrMagnitude;

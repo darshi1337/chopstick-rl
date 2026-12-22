@@ -202,6 +202,12 @@ namespace Chopstick.Editor
 
             if (!visualization)
             {
+                FollowCamera follow = cameraObject.AddComponent<FollowCamera>();
+                camera.fieldOfView = follow.fieldOfView;
+                cameraObject.transform.position = new Vector3(
+                    RocketStartX, RocketStartAltitude, 0f) + follow.offset;
+                cameraObject.transform.LookAt(
+                    new Vector3(RocketStartX, RocketStartAltitude, 0f) + follow.lookOffset);
                 return;
             }
 

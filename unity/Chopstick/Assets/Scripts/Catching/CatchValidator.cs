@@ -20,6 +20,24 @@ namespace Chopstick.Catching
         private Transform negativePin;
         private CatchCollisionProbe probe;
         private float dwellSeconds;
+        private bool manualStepping;
+
+        public bool ManualStepping
+        {
+            get { return manualStepping; }
+            set
+            {
+                manualStepping = value;
+                if (positiveArm != null)
+                {
+                    positiveArm.ManualStepping = value;
+                }
+                if (negativeArm != null)
+                {
+                    negativeArm.ManualStepping = value;
+                }
+            }
+        }
 
         public bool Success { get; private set; }
         public bool UnsafeContact { get; private set; }
@@ -74,6 +92,7 @@ namespace Chopstick.Catching
                 probe = rocketRoot.gameObject.AddComponent<CatchCollisionProbe>();
             }
             probe.Configure(this);
+            ManualStepping = manualStepping;
             ResetCatch();
         }
 
@@ -138,6 +157,15 @@ namespace Chopstick.Catching
 
         private void Update()
         {
+            if (ManualStepping)
+            {
+                return;
+            }
+            UpdateArmTargets();
+        }
+
+        private void UpdateArmTargets()
+        {
             if (config == null || positiveArm == null || rocketRoot == null)
             {
                 return;
@@ -149,6 +177,29 @@ namespace Chopstick.Catching
         }
 
         private void FixedUpdate()
+        {
+            if (ManualStepping)
+            {
+                return;
+            }
+            Evaluate(Time.fixedDeltaTime);
+        }
+
+        public void Step(float dt)
+        {
+            UpdateArmTargets();
+            if (positiveArm != null)
+            {
+                positiveArm.Step(dt);
+            }
+            if (negativeArm != null)
+            {
+                negativeArm.Step(dt);
+            }
+            Evaluate(dt);
+        }
+
+        private void Evaluate(float dt)
         {
             if (config == null || Success || body == null || positivePin == null || negativePin == null)
             {
@@ -181,7 +232,7 @@ namespace Chopstick.Catching
 
             if (aligned && safe && engaged && !UnsafeContact)
             {
-                dwellSeconds += Time.fixedDeltaTime;
+                dwellSeconds += dt;
                 if (dwellSeconds >= config.minDwellSeconds)
                 {
                     CompleteCatch(distance, relativeVelocity, tilt, angularVelocity);
