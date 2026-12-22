@@ -1,12 +1,22 @@
 # PPO — clipped surrogate objective with GAE.
+# Warm start: policy weights are cloned from 120 scripted hand-controller
+# demonstrations covering the wind-phase range (target_y=73.5). PPO then
+# optimizes the live Unity reward with a small BC regularizer to keep the
+# precision catch behavior stable while it fine-tunes.
 algorithm:
-  learning_rate: 0.0003
-  gamma: 0.99
-  gae_lambda: 0.95
+  learning_rate: 0.000001
+  gamma: 0.999
+  gae_lambda: 0.98
   clip_epsilon: 0.2
   value_coefficient: 0.5
-  entropy_coefficient: 0.01
-  epochs: 4
-  minibatch_size: 64
-  hidden_sizes: [128, 128]
+  entropy_coefficient: 0.0
+  epochs: 2
+  minibatch_size: 1024
+  hidden_sizes: [256, 256]
   max_steps: 2000
+  max_grad_norm: 0.5
+  log_std_init: [-4.0, -4.0, -4.0, -4.0, -4.0, -4.0, -4.0, -4.0]
+  action_scale: [1.0, 0.001, 0.001, 0.02, 0.02, 0.01, 0.001, 0.001]
+  observation_scale: [1.0, 0.2, 1.0, 3.0, 1.0, 3.0, 20.0, 20.0, 20.0, 1.0, 30.0, 30.0, 30.0, 1.0, 1.0, 1.0, 1.0, 3.0, 0.5, 3.0, 3.0, 1.0, 3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+  init_checkpoint: python/chopstick_rl/checkpoints/ppo_bc_warmstart.pt
+  bc_coefficient: 300.0

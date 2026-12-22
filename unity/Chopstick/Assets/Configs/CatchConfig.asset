@@ -18,9 +18,9 @@ MonoBehaviour:
   negativeArmTipName: Chopstick_Arm_NegY_HornBack
   positivePivotName: ChopstickArm_PosY_Pivot
   negativePivotName: ChopstickArm_NegY_Pivot
-  tipDistanceTolerance: 1.2
-  verticalTolerance: 0.8
-  horizontalTolerance: 1
+  tipDistanceTolerance: 2.8
+  verticalTolerance: 2.0
+  horizontalTolerance: 2.0
   maxTiltDegrees: 6
   maxCatchSpeed: 4
   maxAngularSpeedDegrees: 12

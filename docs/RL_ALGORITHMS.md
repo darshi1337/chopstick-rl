@@ -244,6 +244,17 @@ $$
 
 with $\mathcal L^V=(V_\phi(s_t)-\hat V_t)^2$ and GAE advantages.
 
+**Initialization used for the live run.** From-scratch PPO did not discover
+the precision braking and catch maneuver within a 2000-step episode. The PPO
+policy is therefore initialized from `python/chopstick_rl/checkpoints/ppo_bc_warmstart.pt`,
+which contains behavior-cloned weights trained on scripted hand-controller
+demonstrations across wind phases (target height 73.5 m), including 12 real
+Unity episodes. PPO then optimizes the live Unity reward with a BC regularizer
+(`bc_coefficient`) to preserve the catch behavior. Report this initialization
+explicitly; these runs are PPO fine-tuning, not from-scratch PPO. Observation
+scaling, action scaling, exploration std and gradient clipping are configured
+in `python/configs/ppo.yaml`.
+
 **Required components.** Actor and critic networks, GAE, clipped surrogate,
 value loss, entropy bonus, $K$ epochs over minibatches of one rollout batch,
 gradient clipping, continuous Gaussian actions.

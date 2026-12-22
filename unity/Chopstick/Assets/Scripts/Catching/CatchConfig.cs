@@ -17,9 +17,9 @@ namespace Chopstick.Catching
         public string negativePivotName = "ChopstickArm_NegY_Pivot";
 
         [Header("Alignment tolerances (metres / degrees)")]
-        public float tipDistanceTolerance = 1.2f;
-        public float verticalTolerance = 0.8f;
-        public float horizontalTolerance = 1.0f;
+        public float tipDistanceTolerance = 2.8f;
+        public float verticalTolerance = 2.0f;
+        public float horizontalTolerance = 2.0f;
         public float maxTiltDegrees = 6f;
 
         [Header("Safety limits")]

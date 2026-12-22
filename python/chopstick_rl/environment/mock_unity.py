@@ -98,7 +98,9 @@ class MockUnityBridge:
         self.state = RocketState(
             position=np.array([18.0, 500.0, 0.0]) + rng.normal(0, 0.1, 3)
         )
-        self.previous_distance = float(np.linalg.norm(self.state.position - TARGET))
+        self.previous_distance = float(
+            np.linalg.norm(self.state.position + np.array([0.0, 66.0, 0.0]) - TARGET)
+        )
         self.previous_fuel = self.state.fuel
 
     def step(self, action: list[float]) -> dict[str, Any]:
@@ -135,6 +137,9 @@ class MockUnityBridge:
                     "reward_angular": 0.0,
                     "reward_fuel": 0.0,
                     "reward_time": 0.0,
+                    "reward_descent": 0.0,
+                    "reward_lateral_velocity": 0.0,
+                    "reward_action": 0.0,
                     "reward_terminal": 0.0,
                     "episode_reward": 0.0,
                 },
@@ -166,13 +171,30 @@ class MockUnityBridge:
         caught, reason = evaluate_catch(measurement, self.criteria)
 
         fuel_delta = max(0.0, self.previous_fuel - self.state.fuel)
-        progress = 10.0 * (self.previous_distance - distance) / 100.0
-        horizontal = -2.0 * float(np.linalg.norm(self.state.position[0::2] - TARGET[0::2])) / 100.0
-        orientation = -2.0 * (1.0 - float(np.cos(np.deg2rad(tilt))))
-        velocity_reward = -1.0 * float(np.linalg.norm(self.state.velocity)) / 100.0
-        angular_reward = -0.5 * float(np.linalg.norm(self.state.angular_velocity)) / 5.0
+        scale = 0.01
+        near = max(0.0, 1.0 - distance / 150.0)
+        progress = 500.0 * (self.previous_distance - distance) / 100.0
+        horizontal = -10.0 * float(np.linalg.norm(pin[0::2] - TARGET[0::2])) / 100.0 * (1.0 + 20.0 * near)
+        orientation = -20.0 * np.deg2rad(tilt)
+        velocity_reward = -0.05 * float(np.linalg.norm(self.state.velocity)) / 100.0 * (1.0 + 40.0 * near)
+        angular_reward = -100.0 * float(np.linalg.norm(self.state.angular_velocity)) / 5.0
         fuel_reward = -0.0001 * fuel_delta
-        time_penalty = -0.01
+        time_penalty = -5.0
+        height = float(pin[1] - TARGET[1])
+        if height > 6.0:
+            desired_vy = -min(45.0, float(np.sqrt(max(0.0, 2.0 * 4.0 * height))))
+        else:
+            desired_vy = -float(np.clip(0.5 * max(height, 0.0), 0.0, 1.2))
+        if height < -0.5:
+            desired_vy = float(np.clip(-0.5 * height, 0.0, 2.0))
+        over = max(0.0, desired_vy - float(self.state.velocity[1])) / 20.0
+        descent_reward = -2.0 * min(over * over, 16.0)
+        desired_vx = float(np.clip(0.08 * (TARGET[0] - float(pin[0])), -10.0, 10.0))
+        desired_vz = float(np.clip(0.08 * (TARGET[2] - float(pin[2])), -10.0, 10.0))
+        lateral_velocity_reward = -2.0 * (
+            abs(float(self.state.velocity[0]) - desired_vx)
+            + abs(float(self.state.velocity[2]) - desired_vz)
+        ) / 10.0
         step_reward = (
             progress
             + horizontal
@@ -181,7 +203,9 @@ class MockUnityBridge:
             + angular_reward
             + fuel_reward
             + time_penalty
-        )
+            + descent_reward
+            + lateral_velocity_reward
+        ) * scale
         self.previous_distance = distance
         self.previous_fuel = self.state.fuel
 
@@ -190,7 +214,9 @@ class MockUnityBridge:
         truncated = self.steps >= self.max_steps
         self.terminal_reward = 0.0
         if (terminated or truncated) and not self.terminal_applied:
-            self.terminal_reward = 1000.0 if caught else -200.0 if crashed else -50.0
+            self.terminal_reward = (
+                20000.0 if caught else -20000.0 if crashed else -5000.0
+            ) * scale
             step_reward += self.terminal_reward
             reason = "catch_validated" if caught else "crash" if crashed else "timeout"
             self.terminal_applied = True
@@ -213,13 +239,16 @@ class MockUnityBridge:
                 "orientation_error": tilt,
                 "fuel_used": 350_000.0 - self.state.fuel,
                 "termination_reason": reason if terminated or truncated else "",
-                "reward_progress": float(progress),
-                "reward_alignment": float(horizontal),
-                "reward_orientation": float(orientation),
-                "reward_velocity": float(velocity_reward),
-                "reward_angular": float(angular_reward),
-                "reward_fuel": float(fuel_reward),
-                "reward_time": float(time_penalty),
+                "reward_progress": float(progress * scale),
+                "reward_alignment": float(horizontal * scale),
+                "reward_orientation": float(orientation * scale),
+                "reward_velocity": float(velocity_reward * scale),
+                "reward_angular": float(angular_reward * scale),
+                "reward_fuel": float(fuel_reward * scale),
+                "reward_time": float(time_penalty * scale),
+                "reward_descent": float(descent_reward * scale),
+                "reward_lateral_velocity": float(lateral_velocity_reward * scale),
+                "reward_action": 0.0,
                 "reward_terminal": float(self.terminal_reward),
                 "episode_reward": float(self.episode_reward),
             },
