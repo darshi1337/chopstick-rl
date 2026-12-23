@@ -14,6 +14,7 @@ All notable changes to CHOPSTICK are recorded here. The format follows
 - Add collision-free multi-worker orchestration (#37) ([51ef66a](https://github.com/darshi1337/chopstick-rl/commit/51ef66aff364cb4eab469dbc912f0ae429c53989))
 - Shape descent and alignment, and widen catch tolerances ([392ce5c](https://github.com/darshi1337/chopstick-rl/commit/392ce5ccfe230e21767a38cecf5a101ce9da1e79))
 - Add scaled actions, warm-start checkpoint, and BC regularizer ([ac82c3f](https://github.com/darshi1337/chopstick-rl/commit/ac82c3feb0d7f696f63cad76f1e38d8196c77324))
+- Add distant buildings and coastal scenery ([b1e9fc5](https://github.com/darshi1337/chopstick-rl/commit/b1e9fc534fc5495fc6a70be228027fb012a258e4))
 
 ### Fixed
 
