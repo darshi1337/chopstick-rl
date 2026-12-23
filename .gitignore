@@ -28,6 +28,8 @@ runs/
 unity/Chopstick/Library/
 unity/Chopstick/Temp/
 unity/Chopstick/Obj/
+unity/Chopstick/obj/
+unity/Chopstick/bin/
 unity/Chopstick/Logs/
 unity/Chopstick/UserSettings/
 unity/Chopstick/Build/
