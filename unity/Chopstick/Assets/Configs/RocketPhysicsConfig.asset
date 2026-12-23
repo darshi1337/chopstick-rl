@@ -39,4 +39,6 @@ MonoBehaviour:
   windSeed: 42
   angularDamping: 0.25
   initialPosition: {x: 18, y: 500, z: 0}
+  initialTiltDegrees: 4
+  initialTiltAxis: {x: 0, y: 0, z: 1}
   catchHeight: 74

@@ -6,6 +6,7 @@ so these tests exercise real sockets without requiring the Unity Editor.
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 from chopstick_rl.environment.chopstick_env import ChopstickEnv
 from chopstick_rl.environment.mock_unity import (
@@ -178,3 +179,26 @@ def test_mock_reward_components_and_arm_state_match_the_contract() -> None:
         RocketState(position=TARGET.copy()), arms_closed=True
     )
     assert closed[27:30] == pytest.approx([0.0, 0.0, 1.0])
+
+
+def test_explicit_arm_command_produces_a_latched_mock_catch(
+    server: MockUnityServer,
+) -> None:
+    """The optional bridge command drives travel, dwell and the final latch."""
+    with UnityBridge(BridgeConfig(port=server.port, timeout_seconds=2.0)) as bridge:
+        bridge.reset(seed=7)
+        server.bridge.state = RocketState(position=np.array([18.0, 8.0, 0.0]))
+        response = {}
+        for _ in range(220):
+            response = bridge.step(
+                [0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                arm_closed=True,
+            )
+            if response["terminated"]:
+                break
+
+    assert response["info"]["catch_success"] is True
+    assert response["info"]["termination_reason"] == "catch_validated"
+    assert response["observation"][27:30] == pytest.approx([0.0, 0.0, 1.0])
+    np.testing.assert_array_equal(server.bridge.state.velocity, np.zeros(3))
+    assert server.bridge.mechanism.caught

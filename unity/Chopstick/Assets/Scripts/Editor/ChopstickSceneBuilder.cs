@@ -53,6 +53,7 @@ namespace Chopstick.Editor
             ApplyMaterials(tower);
             ApplyMaterials(rocket);
             AddStaticColliders(site);
+            AddTowerColliders(tower);
 
             SetupLighting(visualization);
             SetupCameras(visualization, tower);
@@ -162,6 +163,32 @@ namespace Chopstick.Editor
                     collider.sharedMesh = filter.sharedMesh;
                 }
             }
+        }
+
+        private static void AddTowerColliders(GameObject tower)
+        {
+            foreach (MeshFilter filter in tower.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (IsArmPart(filter.transform) || filter.sharedMesh == null ||
+                    filter.gameObject.GetComponent<Collider>() != null)
+                {
+                    continue;
+                }
+                MeshCollider collider = filter.gameObject.AddComponent<MeshCollider>();
+                collider.sharedMesh = filter.sharedMesh;
+            }
+        }
+
+        private static bool IsArmPart(Transform transform)
+        {
+            for (Transform current = transform; current != null; current = current.parent)
+            {
+                if (current.name.StartsWith("ChopstickArm_"))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static void SetupLighting(bool visualization)

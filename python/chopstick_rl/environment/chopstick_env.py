@@ -197,9 +197,16 @@ class ChopstickEnv(gym.Env):
         return observation, info
 
     def step(
-        self, action: np.ndarray | list[float] | int
+        self,
+        action: np.ndarray | list[float] | int,
+        *,
+        arm_closed: bool | None = None,
     ) -> tuple[np.ndarray, float, bool, bool, dict[str, Any]]:
-        """Apply one action and return the Gymnasium 5-tuple."""
+        """Apply one action and return the Gymnasium 5-tuple.
+
+        ``arm_closed`` is an optional auxiliary command for the catch arms. It
+        does not change the eight rocket control channels used by the learners.
+        """
         if isinstance(self.action_space, gym.spaces.Discrete):
             if not isinstance(action, (int, np.integer)):
                 raise TypeError("discrete control requires an integer action index")
@@ -215,7 +222,13 @@ class ChopstickEnv(gym.Env):
                     "action is outside the continuous action space; "
                     "throttle must be in [0, 1] and the other channels in [-1, 1]"
                 )
-        response = self.bridge.step([float(value) for value in physical])
+        if arm_closed is not None and not isinstance(arm_closed, (bool, np.bool_)):
+            raise TypeError("arm_closed must be a bool or None")
+        physical_action = [float(value) for value in physical]
+        if arm_closed is None:
+            response = self.bridge.step(physical_action)
+        else:
+            response = self.bridge.step(physical_action, arm_closed=bool(arm_closed))
         observation, reward, terminated, truncated, info = self._validate(
             response, require_step_fields=True
         )

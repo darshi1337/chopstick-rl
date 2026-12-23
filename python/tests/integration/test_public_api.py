@@ -7,6 +7,7 @@ import gymnasium as gym
 import numpy as np
 import pytest
 from chopstick_rl.environment.chopstick_env import DISCRETE_ACTIONS, ChopstickEnv
+from gymnasium.utils.env_checker import check_env
 
 ENV_ID = "SuperHeavyCatch-v0"
 
@@ -20,6 +21,24 @@ def test_registration_supports_gymnasium_make() -> None:
         assert env.render_mode is None
     finally:
         env.close()
+
+
+@pytest.mark.parametrize("control_mode", ["continuous", "discrete"])
+def test_gymnasium_env_checker_passes_for_direct_and_wrapped_envs(
+    control_mode: str,
+) -> None:
+    """The public environment satisfies Gymnasium's standard API checker."""
+    config = {"environment": {"control_mode": control_mode}}
+    direct = chopstick.make(ENV_ID, use_unity=False, config=config)
+    wrapped = gym.make(ENV_ID, use_unity=False, config=config)
+    try:
+        check_env(direct, skip_render_check=True)
+        # Gymnasium recommends checking the raw environment when wrappers are
+        # present; checking the wrapper itself emits its standard wrapper warning.
+        check_env(wrapped.unwrapped, skip_render_check=True)
+    finally:
+        direct.close()
+        wrapped.close()
 
 
 def test_public_episode_contract() -> None:

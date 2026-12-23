@@ -11,6 +11,8 @@ namespace Chopstick.Communication
         public float[] action;
         public bool reset;
         public int seed;
+        public bool has_arm_command;
+        public bool arm_closed;
     }
 
     [System.Serializable]

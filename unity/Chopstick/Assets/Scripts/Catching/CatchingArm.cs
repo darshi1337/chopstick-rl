@@ -1,6 +1,5 @@
-// Scripted Mechazilla arm mechanism. The RL agent controls the rocket only in
-// the first version; these arms open/close from a proximity rule and report
-// their state to the observation and validation systems.
+// Motor-driven Mechazilla arm. CatchValidator owns the fixed-step command so
+// the visual pivot and its colliders move together during Physics.Simulate().
 
 using UnityEngine;
 
@@ -11,12 +10,14 @@ namespace Chopstick.Catching
         private CatchConfig config;
         private Transform pivot;
         private Transform tip;
+        private Rigidbody body;
         private bool positiveSide;
         private float targetAngle;
         private float currentAngle;
         private Quaternion restLocalRotation = Quaternion.identity;
 
         public bool ManualStepping { get; set; }
+        public Rigidbody Body { get { return body; } }
 
         public bool IsEngaged
         {
@@ -37,6 +38,19 @@ namespace Chopstick.Catching
             tip = tipTransform;
             positiveSide = isPositiveSide;
             restLocalRotation = pivot.localRotation;
+
+            body = pivot.GetComponent<Rigidbody>();
+            if (body == null)
+            {
+                body = pivot.gameObject.AddComponent<Rigidbody>();
+            }
+            body.isKinematic = true;
+            body.useGravity = false;
+
+            if (config.createArmColliders)
+            {
+                AddArmColliders();
+            }
             ResetArm();
         }
 
@@ -67,21 +81,12 @@ namespace Chopstick.Catching
             }
             targetAngle = OpenAngle();
             currentAngle = targetAngle;
-            ApplyRotation();
+            ApplyRotation(false);
         }
 
         private float OpenAngle()
         {
             return positiveSide ? config.openAngleDegrees : -config.openAngleDegrees;
-        }
-
-        private void Update()
-        {
-            if (ManualStepping || config == null || pivot == null)
-            {
-                return;
-            }
-            Step(Time.deltaTime);
         }
 
         public void Step(float dt)
@@ -92,10 +97,29 @@ namespace Chopstick.Catching
             }
             currentAngle = Mathf.MoveTowards(
                 currentAngle, targetAngle, config.armSpeedDegreesPerSecond * dt);
-            ApplyRotation();
+            ApplyRotation(true);
         }
 
-        private void ApplyRotation()
+        private void AddArmColliders()
+        {
+            foreach (MeshFilter filter in pivot.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (filter.sharedMesh == null || filter.gameObject.GetComponent<Collider>() != null)
+                {
+                    continue;
+                }
+                Bounds bounds = filter.sharedMesh.bounds;
+                if (bounds.size.sqrMagnitude < 0.0001f)
+                {
+                    continue;
+                }
+                BoxCollider collider = filter.gameObject.AddComponent<BoxCollider>();
+                collider.center = bounds.center;
+                collider.size = bounds.size;
+            }
+        }
+
+        private void ApplyRotation(bool moveBody)
         {
             // Preserve the FBX import rest orientation and hinge the arm around
             // the world vertical axis through the pivot.
@@ -103,8 +127,20 @@ namespace Chopstick.Catching
                 ? pivot.parent.rotation
                 : Quaternion.identity;
             Quaternion hinge = Quaternion.AngleAxis(-currentAngle, Vector3.up);
-            pivot.localRotation =
-                Quaternion.Inverse(parentRotation) * hinge * parentRotation * restLocalRotation;
+            Quaternion localRotation = Quaternion.Inverse(parentRotation) * hinge
+                * parentRotation * restLocalRotation;
+
+            if (moveBody && body != null && body.isKinematic)
+            {
+                body.MoveRotation(parentRotation * localRotation);
+                return;
+            }
+
+            pivot.localRotation = localRotation;
+            if (body != null)
+            {
+                body.rotation = pivot.rotation;
+            }
         }
     }
 }

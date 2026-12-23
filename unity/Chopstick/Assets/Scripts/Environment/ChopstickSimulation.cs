@@ -20,6 +20,7 @@ namespace Chopstick.Environment
         private WindEnvironment wind;
         private CatchValidator validator;
         private ManualKeyboardController manual;
+        private RocketExhaustFlame exhaust;
         private IControlSource controlSource;
         private bool manualStepping;
 
@@ -61,6 +62,13 @@ namespace Chopstick.Environment
             }
             rocket.Configure(config, wind);
 
+            exhaust = rocketRoot.GetComponent<RocketExhaustFlame>();
+            if (exhaust == null)
+            {
+                exhaust = rocketRoot.AddComponent<RocketExhaustFlame>();
+            }
+            exhaust.Configure(config, rocket, body);
+
             if (catchConfig == null)
             {
                 catchConfig = ScriptableObject.CreateInstance<CatchConfig>();
@@ -71,6 +79,7 @@ namespace Chopstick.Environment
                 validator = gameObject.AddComponent<CatchValidator>();
             }
             validator.Configure(catchConfig, body, rocketRoot.transform, rocket);
+            AddTowerColliders();
 
             manual = gameObject.AddComponent<ManualKeyboardController>();
             controlSource = manual;
@@ -82,6 +91,10 @@ namespace Chopstick.Environment
             if (manualStepping)
             {
                 return;
+            }
+            if (validator != null && manual != null && manual.ArmClosed.HasValue)
+            {
+                validator.SetArmClosed(manual.ArmClosed);
             }
             if (rocket != null && controlSource != null)
             {
@@ -105,6 +118,10 @@ namespace Chopstick.Environment
 
         public void Step(float dt)
         {
+            if (validator != null && manual != null && manual.ArmClosed.HasValue)
+            {
+                validator.SetArmClosed(manual.ArmClosed);
+            }
             if (rocket != null && controlSource != null)
             {
                 rocket.SetControl(controlSource.GetControl());
@@ -117,10 +134,14 @@ namespace Chopstick.Environment
             {
                 rocket.Step(dt);
             }
+            if (validator != null)
+            {
+                validator.StepArms(dt);
+            }
             UnityEngine.Physics.Simulate(dt);
             if (validator != null)
             {
-                validator.Step(dt);
+                validator.EvaluateStep(dt);
             }
         }
 
@@ -131,13 +152,17 @@ namespace Chopstick.Environment
 
         public void ResetEpisode()
         {
-            if (rocket != null)
-            {
-                rocket.ResetTo(config.initialPosition, Quaternion.identity);
-            }
             if (validator != null)
             {
                 validator.ResetCatch();
+            }
+            if (rocket != null)
+            {
+                rocket.ResetTo(config.initialPosition, config.InitialRotation);
+            }
+            if (exhaust != null)
+            {
+                exhaust.ResetFlame();
             }
             if (wind != null)
             {
@@ -147,6 +172,40 @@ namespace Chopstick.Environment
             {
                 manual.ResetControl();
             }
+        }
+
+        private void AddTowerColliders()
+        {
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                if (!root.name.Contains("Mechazilla") && !root.name.Contains("Tower"))
+                {
+                    continue;
+                }
+                foreach (MeshFilter filter in root.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (IsArmPart(filter.transform) || filter.sharedMesh == null ||
+                        filter.gameObject.GetComponent<Collider>() != null)
+                    {
+                        continue;
+                    }
+                    MeshCollider collider = filter.gameObject.AddComponent<MeshCollider>();
+                    collider.sharedMesh = filter.sharedMesh;
+                }
+                return;
+            }
+        }
+
+        private static bool IsArmPart(Transform transform)
+        {
+            for (Transform current = transform; current != null; current = current.parent)
+            {
+                if (current.name.StartsWith("ChopstickArm_"))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static GameObject FindRocketRoot()

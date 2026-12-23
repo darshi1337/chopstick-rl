@@ -30,5 +30,7 @@ MonoBehaviour:
   armSpeedDegreesPerSecond: 18
   armEngagedToleranceDegrees: 1.5
   armCloseDistance: 12
+  createArmColliders: 1
+  catchPinRadius: 0.8
   armHeight: 74
   targetCenter: {x: 18, y: 74, z: 0}
