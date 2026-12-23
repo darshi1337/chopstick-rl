@@ -1,7 +1,7 @@
 // Keyboard control using the exact same eight-channel interface as the RL agents.
 // W/S throttle, A/D gimbal X, Q/E gimbal Z,
 // I/K RCS pitch, J/L RCS yaw, U/O RCS roll,
-// Z/C grid-fin pitch, V/B grid-fin yaw.
+// Z/C grid-fin pitch, V/B grid-fin yaw. N closes the catch arms and M opens them.
 
 using UnityEngine;
 
@@ -15,6 +15,8 @@ namespace Chopstick.Control
 
         private RocketControl current;
 
+        public bool? ArmClosed { get; private set; }
+
         public RocketControl GetControl()
         {
             return current;
@@ -23,10 +25,20 @@ namespace Chopstick.Control
         public void ResetControl()
         {
             current = RocketControl.Zero;
+            ArmClosed = null;
         }
 
         private void Update()
         {
+            if (Input.GetKeyDown(KeyCode.N))
+            {
+                ArmClosed = true;
+            }
+            if (Input.GetKeyDown(KeyCode.M))
+            {
+                ArmClosed = false;
+            }
+
             float dt = Time.deltaTime;
             current.throttle += Axis(KeyCode.W, KeyCode.S) * throttleStepPerSecond * dt;
             current.gimbalX += Axis(KeyCode.D, KeyCode.A) * axisStepPerSecond * dt;

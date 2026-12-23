@@ -51,9 +51,13 @@ class UnityBridge:
         self.step_index = 0
         return self.exchange(reset=True, seed=seed, action=[0.0] * ACTION_SIZE)
 
-    def step(self, action: list[float]) -> dict[str, Any]:
-        """Apply one action and return Unity's response."""
-        response = self.exchange(reset=False, seed=0, action=action)
+    def step(
+        self, action: list[float], *, arm_closed: bool | None = None
+    ) -> dict[str, Any]:
+        """Apply one rocket action and an optional explicit arm open/close command."""
+        response = self.exchange(
+            reset=False, seed=0, action=action, arm_closed=arm_closed
+        )
         self.step_index += 1
         return response
 
@@ -62,11 +66,18 @@ class UnityBridge:
         return 0 if reset else self.step_index + 1
 
     def exchange(
-        self, *, reset: bool, seed: int, action: list[float]
+        self,
+        *,
+        reset: bool,
+        seed: int,
+        action: list[float],
+        arm_closed: bool | None = None,
     ) -> dict[str, Any]:
         """Serialize a request, wait for a validated response."""
         if len(action) != ACTION_SIZE:
             raise ValueError(f"action must have {ACTION_SIZE} values, got {len(action)}")
+        if arm_closed is not None and not isinstance(arm_closed, bool):
+            raise TypeError("arm_closed must be a bool or None")
         payload = {
             "episode_id": self.episode_id,
             "step_index": self.step_index,
@@ -74,6 +85,9 @@ class UnityBridge:
             "reset": bool(reset),
             "seed": int(seed),
         }
+        if arm_closed is not None:
+            payload["has_arm_command"] = True
+            payload["arm_closed"] = arm_closed
         data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
         try:
             self.socket.sendto(data, self.remote)

@@ -1,7 +1,7 @@
-"""Reference implementation of the catch validation rules (tests only).
+"""Reference catch validation and arm mechanics for tests and the local mock.
 
-Mirrors Chopstick.Catching.CatchValidator. The Unity component remains
-authoritative; this module lets the conditions be verified without the Editor.
+Mirrors Chopstick.Catching.CatchValidator and CatchingArm. Unity remains
+authoritative for the live physics simulation.
 """
 
 from __future__ import annotations
@@ -20,6 +20,11 @@ class CatchCriteria:
     max_catch_speed: float = 4.0
     max_angular_speed_degrees: float = 12.0
     min_dwell_seconds: float = 0.15
+    open_angle_degrees: float = 25.0
+    closed_angle_degrees: float = 0.0
+    arm_speed_degrees_per_second: float = 18.0
+    arm_engaged_tolerance_degrees: float = 1.5
+    arm_close_distance: float = 12.0
 
 
 @dataclass
@@ -35,6 +40,100 @@ class CatchMeasurement:
     both_arms_engaged: bool
     unsafe_contact: bool
     dwell_seconds: float
+
+
+@dataclass
+class ArmState:
+    """Signed angles and engagement state for the two articulated arms."""
+
+    positive_angle_degrees: float = 25.0
+    negative_angle_degrees: float = -25.0
+    positive_engaged: bool = False
+    negative_engaged: bool = False
+    dwell_seconds: float = 0.0
+
+    @property
+    def both_arms_engaged(self) -> bool:
+        return self.positive_engaged and self.negative_engaged
+
+    def normalized_angles(
+        self, open_angle_degrees: float = 25.0, closed_angle_degrees: float = 0.0
+    ) -> tuple[float, float]:
+        """Return the observation signs used by CatchValidator.GetArmState()."""
+        span = max(0.001, abs(open_angle_degrees - closed_angle_degrees))
+        positive = (self.positive_angle_degrees - closed_angle_degrees) / span
+        negative = (self.negative_angle_degrees - closed_angle_degrees) / span
+        return (_clamp(positive, -1.0, 1.0), _clamp(negative, -1.0, 1.0))
+
+
+class CatchMechanism:
+    """Fixed-step arm travel, automatic proximity control and catch dwell."""
+
+    def __init__(self, criteria: CatchCriteria | None = None) -> None:
+        self.criteria = criteria or CatchCriteria()
+        self.commanded_closed: bool | None = None
+        self.caught = False
+        self.positive_angle = self.criteria.open_angle_degrees
+        self.negative_angle = -self.criteria.open_angle_degrees
+        self.dwell_seconds = 0.0
+
+    def reset(self) -> None:
+        self.commanded_closed = None
+        self.caught = False
+        self.positive_angle = self.criteria.open_angle_degrees
+        self.negative_angle = -self.criteria.open_angle_degrees
+        self.dwell_seconds = 0.0
+
+    def set_closed(self, closed: bool | None) -> None:
+        """Set an explicit command, or None to restore proximity control."""
+        if not self.caught:
+            self.commanded_closed = closed
+
+    def state(self) -> ArmState:
+        tolerance = self.criteria.arm_engaged_tolerance_degrees
+        closed = self.criteria.closed_angle_degrees
+        return ArmState(
+            positive_angle_degrees=self.positive_angle,
+            negative_angle_degrees=self.negative_angle,
+            positive_engaged=abs(self.positive_angle - closed) <= tolerance,
+            negative_engaged=abs(self.negative_angle - closed) <= tolerance,
+            dwell_seconds=self.dwell_seconds,
+        )
+
+    def step(self, dt: float, *, pin_distance: float, alignment_safe: bool) -> ArmState:
+        """Advance both arms and update dwell for one fixed physics step."""
+        if self.caught or dt <= 0.0:
+            return self.state()
+
+        should_close = (
+            self.commanded_closed
+            if self.commanded_closed is not None
+            else pin_distance < self.criteria.arm_close_distance
+        )
+        positive_target = (
+            self.criteria.closed_angle_degrees
+            if should_close
+            else self.criteria.open_angle_degrees
+        )
+        negative_target = (
+            self.criteria.closed_angle_degrees
+            if should_close
+            else -self.criteria.open_angle_degrees
+        )
+        travel = self.criteria.arm_speed_degrees_per_second * dt
+        self.positive_angle = _move_towards(self.positive_angle, positive_target, travel)
+        self.negative_angle = _move_towards(self.negative_angle, negative_target, travel)
+
+        if alignment_safe and self.state().both_arms_engaged:
+            self.dwell_seconds += dt
+        else:
+            self.dwell_seconds = 0.0
+        return self.state()
+
+    def latch(self) -> None:
+        """Keep a validated catch attached and prevent further arm motion."""
+        self.caught = True
+        self.commanded_closed = True
 
 
 def evaluate_catch(measurement: CatchMeasurement, criteria: CatchCriteria) -> tuple[bool, str]:
@@ -58,3 +157,13 @@ def evaluate_catch(measurement: CatchMeasurement, criteria: CatchCriteria) -> tu
     if measurement.dwell_seconds < criteria.min_dwell_seconds:
         return False, "insufficient_dwell"
     return True, "catch_validated"
+
+
+def _move_towards(current: float, target: float, max_delta: float) -> float:
+    if abs(target - current) <= max_delta:
+        return target
+    return current + max_delta if target > current else current - max_delta
+
+
+def _clamp(value: float, low: float, high: float) -> float:
+    return max(low, min(high, value))

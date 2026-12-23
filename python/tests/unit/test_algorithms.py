@@ -126,6 +126,24 @@ def test_checkpoint_rejects_a_different_algorithm(tmp_path: Path) -> None:
         ppo.load(path)
 
 
+def test_mock_timeout_and_terminal_flags_are_mutually_exclusive() -> None:
+    """A terminal event wins when it happens on the configured last step."""
+    timeout_bridge = MockUnityBridge(max_steps=1)
+    timeout_bridge.reset(seed=0)
+    timeout = timeout_bridge.step([0.0] * 8)
+    assert timeout["terminated"] is False
+    assert timeout["truncated"] is True
+    assert timeout["info"]["termination_reason"] == "timeout"
+
+    terminal_bridge = MockUnityBridge(max_steps=1)
+    terminal_bridge.reset(seed=0)
+    terminal_bridge.state.position[1] = -1.0
+    terminal = terminal_bridge.step([0.0] * 8)
+    assert terminal["terminated"] is True
+    assert terminal["truncated"] is False
+    assert terminal["info"]["termination_reason"] == "crash"
+
+
 class _OneStepEnv:
     """Minimal Gymnasium-shaped environment for bootstrap tests."""
 

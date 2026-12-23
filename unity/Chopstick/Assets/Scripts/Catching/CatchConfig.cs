@@ -33,6 +33,10 @@ namespace Chopstick.Catching
         public float armSpeedDegreesPerSecond = 18f;
         public float armEngagedToleranceDegrees = 1.5f;
         public float armCloseDistance = 12f;
+        public bool createArmColliders = true;
+
+        [Header("Physical hardpoints")]
+        public float catchPinRadius = 0.8f;
 
         [Header("Catch location")]
         public float armHeight = 74f;

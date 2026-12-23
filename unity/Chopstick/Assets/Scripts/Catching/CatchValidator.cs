@@ -1,5 +1,5 @@
 // Validates a catch against ALL configured conditions. Tower contact alone
-// never produces success. Emits diagnostics for the observation/reward system.
+// never produces success. A validated catch is latched to the arm until reset.
 
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -19,6 +19,8 @@ namespace Chopstick.Catching
         private Transform positivePin;
         private Transform negativePin;
         private CatchCollisionProbe probe;
+        private FixedJoint catchJoint;
+        private bool? commandedClosed;
         private float dwellSeconds;
         private bool manualStepping;
 
@@ -44,6 +46,14 @@ namespace Chopstick.Catching
         public string LastFailureReason { get; private set; }
         public CatchResult LastResult { get; private set; }
         public float FuelRemaining { get; set; }
+        public float CatchTipDistance { get; private set; }
+        public float CatchVerticalError { get; private set; }
+        public float CatchHorizontalError { get; private set; }
+        public float CatchTiltDegrees { get; private set; }
+        public float CatchSpeed { get; private set; }
+        public float CatchAngularSpeedDegrees { get; private set; }
+        public float DwellSeconds { get { return dwellSeconds; } }
+        public bool HasAlignmentMetrics { get; private set; }
 
         public event System.Action<CatchResult> OnCatch;
         public event System.Action<string> OnUnsafeContact;
@@ -66,9 +76,10 @@ namespace Chopstick.Catching
             positivePin = FindTransform(config.positivePinName);
             negativePin = FindTransform(config.negativePinName);
 
-            if (positivePivot == null || negativePivot == null || positivePin == null || negativePin == null)
+            if (positivePivot == null || negativePivot == null || positiveTip == null ||
+                negativeTip == null || positivePin == null || negativePin == null)
             {
-                Debug.LogError("[Chopstick] catch hardpoints or arm pivots not found in scene");
+                Debug.LogError("[Chopstick] catch hardpoints, arm tips or arm pivots not found in scene");
                 return;
             }
 
@@ -86,6 +97,9 @@ namespace Chopstick.Catching
             }
             negativeArm.Configure(config, negativePivot, negativeTip, false);
 
+            ConfigurePinCollider(positivePin);
+            ConfigurePinCollider(negativePin);
+
             probe = rocketRoot.gameObject.GetComponent<CatchCollisionProbe>();
             if (probe == null)
             {
@@ -96,13 +110,34 @@ namespace Chopstick.Catching
             ResetCatch();
         }
 
+        public void SetArmClosed(bool? closed)
+        {
+            // Null restores proximity-based automatic arm control. A boolean
+            // supplies an explicit open/close command for one physics step.
+            commandedClosed = closed;
+        }
+
         public void ResetCatch()
         {
             Success = false;
             UnsafeContact = false;
+            commandedClosed = null;
             dwellSeconds = 0f;
             LastFailureReason = string.Empty;
             LastResult = new CatchResult();
+            CatchTipDistance = 0f;
+            CatchVerticalError = 0f;
+            CatchHorizontalError = 0f;
+            CatchTiltDegrees = 0f;
+            CatchSpeed = 0f;
+            CatchAngularSpeedDegrees = 0f;
+            HasAlignmentMetrics = false;
+            if (catchJoint != null)
+            {
+                catchJoint.connectedBody = null;
+                Destroy(catchJoint);
+                catchJoint = null;
+            }
             if (positiveArm != null)
             {
                 positiveArm.ResetArm();
@@ -114,6 +149,7 @@ namespace Chopstick.Catching
             if (body != null)
             {
                 body.isKinematic = false;
+                body.WakeUp();
             }
         }
 
@@ -139,8 +175,11 @@ namespace Chopstick.Catching
                 return;
             }
             string name = collision.gameObject.name + " " + collision.collider.name;
-            bool tower = name.Contains("Tower") || name.Contains("Chopstick") || name.Contains("Mechazilla");
-            if (tower)
+            bool armContact = name.Contains("Chopstick_Arm");
+            bool pinContact = name.Contains("Rocket_CatchPin");
+            bool tower = name.Contains("Tower") || name.Contains("Chopstick") ||
+                name.Contains("Mechazilla");
+            if (tower && !armContact && !pinContact)
             {
                 UnsafeContact = true;
                 LastFailureReason = "unsafe_tower_contact";
@@ -155,37 +194,23 @@ namespace Chopstick.Catching
             }
         }
 
-        private void Update()
-        {
-            if (ManualStepping)
-            {
-                return;
-            }
-            UpdateArmTargets();
-        }
-
-        private void UpdateArmTargets()
-        {
-            if (config == null || positiveArm == null || rocketRoot == null)
-            {
-                return;
-            }
-            Vector3 pinPoint = positivePin != null ? positivePin.position : rocketRoot.position;
-            bool shouldClose = Vector3.Distance(pinPoint, config.targetCenter) < config.armCloseDistance;
-            positiveArm.SetClosed(shouldClose);
-            negativeArm.SetClosed(shouldClose);
-        }
-
         private void FixedUpdate()
         {
             if (ManualStepping)
             {
                 return;
             }
+            StepArms(Time.fixedDeltaTime);
             Evaluate(Time.fixedDeltaTime);
         }
 
         public void Step(float dt)
+        {
+            StepArms(dt);
+            Evaluate(dt);
+        }
+
+        public void StepArms(float dt)
         {
             UpdateArmTargets();
             if (positiveArm != null)
@@ -196,7 +221,25 @@ namespace Chopstick.Catching
             {
                 negativeArm.Step(dt);
             }
+        }
+
+        public void EvaluateStep(float dt)
+        {
             Evaluate(dt);
+        }
+
+        private void UpdateArmTargets()
+        {
+            if (config == null || positiveArm == null || rocketRoot == null || Success)
+            {
+                return;
+            }
+            Vector3 pinPoint = positivePin != null ? positivePin.position : rocketRoot.position;
+            bool shouldClose = commandedClosed.HasValue
+                ? commandedClosed.Value
+                : Vector3.Distance(pinPoint, config.targetCenter) < config.armCloseDistance;
+            positiveArm.SetClosed(shouldClose);
+            negativeArm.SetClosed(shouldClose);
         }
 
         private void Evaluate(float dt)
@@ -221,6 +264,14 @@ namespace Chopstick.Catching
             float tilt = Vector3.Angle(rocketRoot.up, Vector3.up);
             float relativeVelocity = body.linearVelocity.magnitude;
             float angularVelocity = body.angularVelocity.magnitude * Mathf.Rad2Deg;
+
+            CatchTipDistance = distance;
+            CatchVerticalError = vertical;
+            CatchHorizontalError = horizontal;
+            CatchTiltDegrees = tilt;
+            CatchSpeed = relativeVelocity;
+            CatchAngularSpeedDegrees = angularVelocity;
+            HasAlignmentMetrics = true;
 
             bool aligned = distance <= config.tipDistanceTolerance
                 && vertical <= config.verticalTolerance
@@ -251,9 +302,7 @@ namespace Chopstick.Catching
         private void CompleteCatch(float distance, float velocity, float tilt, float angular)
         {
             Success = true;
-            body.linearVelocity = Vector3.zero;
-            body.angularVelocity = Vector3.zero;
-            body.isKinematic = true;
+            AttachRocket();
             LastResult = new CatchResult
             {
                 success = true,
@@ -270,6 +319,40 @@ namespace Chopstick.Catching
                 OnCatch(LastResult);
             }
             Debug.Log("[Chopstick] successful catch: " + LastResult.ToString());
+        }
+
+        private void AttachRocket()
+        {
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+
+            if (positiveArm == null || positiveArm.Body == null)
+            {
+                body.isKinematic = true;
+                return;
+            }
+
+            catchJoint = body.gameObject.AddComponent<FixedJoint>();
+            catchJoint.autoConfigureConnectedAnchor = false;
+            catchJoint.connectedBody = positiveArm.Body;
+            catchJoint.anchor = Vector3.zero;
+            catchJoint.connectedAnchor = positiveArm.transform.InverseTransformPoint(
+                body.transform.position);
+            catchJoint.breakForce = Mathf.Infinity;
+            catchJoint.breakTorque = Mathf.Infinity;
+            catchJoint.enableCollision = false;
+            body.isKinematic = true;
+        }
+
+        private void ConfigurePinCollider(Transform pin)
+        {
+            if (pin == null || pin.GetComponent<Collider>() != null)
+            {
+                return;
+            }
+            SphereCollider collider = pin.gameObject.AddComponent<SphereCollider>();
+            collider.center = Vector3.zero;
+            collider.radius = Mathf.Max(0.05f, config.catchPinRadius);
         }
 
         private static float PinTipDistance(Transform pin, CatchingArm arm)

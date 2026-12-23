@@ -46,7 +46,22 @@ namespace Chopstick.Physics
         [Header("Damping and initial state")]
         public float angularDamping = 0.25f;
         public Vector3 initialPosition = new Vector3(18f, 500f, 0f);
+        public float initialTiltDegrees = 4f;
+        public Vector3 initialTiltAxis = new Vector3(0f, 0f, 1f);
         public float catchHeight = 74f;
+
+        public Quaternion InitialRotation
+        {
+            get
+            {
+                if (Mathf.Abs(initialTiltDegrees) < 0.0001f ||
+                    initialTiltAxis.sqrMagnitude < 0.0001f)
+                {
+                    return Quaternion.identity;
+                }
+                return Quaternion.AngleAxis(initialTiltDegrees, initialTiltAxis.normalized);
+            }
+        }
 
         public float InitialTotalMass
         {

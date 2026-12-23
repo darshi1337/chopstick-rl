@@ -44,6 +44,9 @@ namespace Chopstick.Communication
         private bool terminalApplied;
         private volatile bool running;
 
+        public int CurrentEpisode { get { return episodeId; } }
+        public int CurrentStep { get { return episodeSteps; } }
+
         private void Awake()
         {
             QualitySettings.vSyncCount = 0;
@@ -127,6 +130,11 @@ namespace Chopstick.Communication
                 return;
             }
 
+            if (validator != null)
+            {
+                validator.SetArmClosed(
+                    incoming.request.has_arm_command ? incoming.request.arm_closed : (bool?)null);
+            }
             actions.SetAction(incoming.request.action);
             simulation.Step(Time.fixedDeltaTime);
             rewards.ComputeStep();
@@ -136,7 +144,9 @@ namespace Chopstick.Communication
             bool unsafeContact = validator != null && validator.UnsafeContact;
             bool crashed = validator != null && validator.LastFailureReason == "crash";
             bool terminated = caught || unsafeContact || crashed;
-            bool truncated = episodeSteps >= episodeConfig.maxEpisodeSteps;
+            // Terminal events win at the time limit; Gymnasium requires the
+            // terminated and truncated flags to be mutually exclusive.
+            bool truncated = episodeSteps >= episodeConfig.maxEpisodeSteps && !terminated;
             string reason = caught ? "catch_validated"
                 : unsafeContact ? "unsafe_tower_contact"
                 : crashed ? "crash"

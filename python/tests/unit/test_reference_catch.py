@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from chopstick_rl.utilities.reference_catch import CatchCriteria, CatchMeasurement, evaluate_catch
+from chopstick_rl.utilities.reference_catch import (
+    CatchCriteria,
+    CatchMeasurement,
+    CatchMechanism,
+    evaluate_catch,
+)
 
 
 def valid_measurement() -> CatchMeasurement:
@@ -49,3 +54,43 @@ def test_safety_and_dwell_conditions() -> None:
         measurement = valid_measurement()
         setattr(measurement, attribute, value)
         assert evaluate_catch(measurement, CatchCriteria()) == (False, expected)
+
+
+def test_arms_travel_and_dwell_before_catch() -> None:
+    """The mechanism cannot engage or accumulate dwell instantly."""
+    mechanism = CatchMechanism()
+    first = mechanism.step(0.01, pin_distance=0.0, alignment_safe=True)
+    assert not first.both_arms_engaged
+    assert first.dwell_seconds == 0.0
+
+    state = first
+    for _ in range(200):
+        state = mechanism.step(0.01, pin_distance=0.0, alignment_safe=True)
+    assert state.both_arms_engaged
+    assert state.dwell_seconds >= CatchCriteria().min_dwell_seconds
+    assert state.normalized_angles() == (0.0, 0.0)
+
+
+def test_explicit_open_command_overrides_proximity() -> None:
+    """A nearby rocket does not close arms when the controller says open."""
+    mechanism = CatchMechanism()
+    mechanism.set_closed(False)
+    state = mechanism.step(0.01, pin_distance=0.0, alignment_safe=True)
+    assert state.positive_angle_degrees == 25.0
+    assert state.negative_angle_degrees == -25.0
+    assert not state.both_arms_engaged
+
+
+def test_latch_prevents_further_arm_motion() -> None:
+    """A validated catch remains attached until the episode resets."""
+    mechanism = CatchMechanism()
+    mechanism.set_closed(True)
+    for _ in range(200):
+        mechanism.step(0.01, pin_distance=0.0, alignment_safe=True)
+    mechanism.latch()
+    latched = mechanism.state()
+    mechanism.set_closed(False)
+    after = mechanism.step(0.01, pin_distance=100.0, alignment_safe=False)
+    assert mechanism.caught
+    assert after.positive_angle_degrees == latched.positive_angle_degrees
+    assert after.negative_angle_degrees == latched.negative_angle_degrees

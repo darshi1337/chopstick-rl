@@ -16,8 +16,10 @@ import numpy as np
 
 from chopstick_rl.environment.unity_bridge import ACTION_SIZE
 from chopstick_rl.utilities.reference_catch import (
+    ArmState,
     CatchCriteria,
     CatchMeasurement,
+    CatchMechanism,
     evaluate_catch,
 )
 from chopstick_rl.utilities.reference_dynamics import (
@@ -34,7 +36,7 @@ TARGET = np.array([18.0, 74.0, 0.0])
 
 
 def _observation(
-    state: RocketState, arms_closed: bool, control: Control | None = None
+    state: RocketState, arms_closed: bool | ArmState = False, control: Control | None = None
 ) -> list[float]:
     """Build the same 36-float vector as ObservationBuilder.cs."""
     position = state.position / 100.0
@@ -43,7 +45,11 @@ def _observation(
     relative = (state.position - TARGET) / 100.0
     # Matches CatchValidator.GetArmState(): the positive arm angle is +1 when
     # open and the negative arm angle is -1 when open.
-    arms = [0.0, 0.0, 1.0, 1.0] if arms_closed else [1.0, -1.0, 0.0, 0.0]
+    if isinstance(arms_closed, ArmState):
+        positive, negative = arms_closed.normalized_angles()
+        arms = [positive, negative, 1.0 if arms_closed.both_arms_engaged else 0.0]
+    else:
+        arms = [0.0, 0.0, 1.0] if arms_closed else [1.0, -1.0, 0.0]
     control = control or Control()
     density = 1.225 * float(np.exp(-max(0.0, state.position[1]) / 8500.0))
     dynamic_pressure = 0.5 * density * float(np.dot(state.velocity, state.velocity))
@@ -71,6 +77,7 @@ class MockUnityBridge:
     def __init__(self, seed: int = 42, max_steps: int = 2000) -> None:
         self.physics = PhysicsConfig()
         self.criteria = CatchCriteria()
+        self.mechanism = CatchMechanism(self.criteria)
         self.max_steps = max_steps
         self.episode_id = -1
         self.step_index = 0
@@ -89,6 +96,7 @@ class MockUnityBridge:
 
     def _apply_reset(self, seed: int) -> None:
         self.episode_id += 1
+        self.mechanism.reset()
         self.step_index = 0
         self.steps = 0
         self.terminal_applied = False
@@ -103,12 +111,19 @@ class MockUnityBridge:
         )
         self.previous_fuel = self.state.fuel
 
-    def step(self, action: list[float]) -> dict[str, Any]:
+    def step(
+        self, action: list[float], *, arm_closed: bool | None = None
+    ) -> dict[str, Any]:
         """Advance the mock dynamics by one step."""
-        return self.exchange(reset=False, seed=0, action=action)
+        return self.exchange(reset=False, seed=0, action=action, arm_closed=arm_closed)
 
     def exchange(
-        self, *, reset: bool, seed: int, action: list[float]
+        self,
+        *,
+        reset: bool,
+        seed: int,
+        action: list[float],
+        arm_closed: bool | None = None,
     ) -> dict[str, Any]:
         """Same signature as UnityBridge.exchange."""
         control = Control()
@@ -118,7 +133,7 @@ class MockUnityBridge:
             return {
                 "episode_id": self.episode_id,
                 "step_index": 0,
-                "observation": _observation(self.state, False, control),
+                "observation": _observation(self.state, self.mechanism.state(), control),
                 "reward": 0.0,
                 "terminated": False,
                 "truncated": False,
@@ -145,30 +160,49 @@ class MockUnityBridge:
                 },
             }
 
+        self.mechanism.set_closed(arm_closed)
         control = Control(*[float(value) for value in action])
-        self.state = dynamics_step(self.state, control, self.physics, DT, self.steps * DT)
+        if not self.mechanism.caught:
+            self.state = dynamics_step(self.state, control, self.physics, DT, self.steps * DT)
         self.steps += 1
         self.step_index += 1
 
         pin = self.state.position + np.array([0.0, 66.0, 0.0])
         distance = float(np.linalg.norm(pin - TARGET))
-        horizontal = float(np.linalg.norm(pin[:2] - TARGET[:2]))
+        vertical_error = abs(float(pin[1] - TARGET[1]))
+        horizontal_error = float(np.linalg.norm(pin[0::2] - TARGET[0::2]))
         tilt = float(np.degrees(np.arccos(np.clip(self.state.quaternion[3], -1.0, 1.0))) * 2.0)
-        arms_closed = distance < 12.0
+        relative_velocity = float(np.linalg.norm(self.state.velocity))
+        angular_velocity = float(np.degrees(np.linalg.norm(self.state.angular_velocity)))
+        aligned = (
+            distance <= self.criteria.tip_distance_tolerance
+            and vertical_error <= self.criteria.vertical_tolerance
+            and horizontal_error <= self.criteria.horizontal_tolerance
+        )
+        safe = (
+            tilt <= self.criteria.max_tilt_degrees
+            and relative_velocity <= self.criteria.max_catch_speed
+            and angular_velocity <= self.criteria.max_angular_speed_degrees
+        )
+        arm_state = self.mechanism.step(
+            DT, pin_distance=distance, alignment_safe=aligned and safe
+        )
         measurement = CatchMeasurement(
             tip_distance=distance,
-            vertical_error=abs(float(pin[1] - TARGET[1])),
-            horizontal_error=horizontal,
+            vertical_error=vertical_error,
+            horizontal_error=horizontal_error,
             tilt_degrees=tilt,
-            relative_velocity=float(np.linalg.norm(self.state.velocity)),
-            angular_velocity_degrees=float(
-                np.degrees(np.linalg.norm(self.state.angular_velocity))
-            ),
-            both_arms_engaged=arms_closed,
+            relative_velocity=relative_velocity,
+            angular_velocity_degrees=angular_velocity,
+            both_arms_engaged=arm_state.both_arms_engaged,
             unsafe_contact=False,
-            dwell_seconds=0.2 if arms_closed else 0.0,
+            dwell_seconds=arm_state.dwell_seconds,
         )
         caught, reason = evaluate_catch(measurement, self.criteria)
+        if caught:
+            self.mechanism.latch()
+            self.state.velocity = np.zeros(3)
+            self.state.angular_velocity = np.zeros(3)
 
         fuel_delta = max(0.0, self.previous_fuel - self.state.fuel)
         scale = 0.01
@@ -209,9 +243,11 @@ class MockUnityBridge:
         self.previous_distance = distance
         self.previous_fuel = self.state.fuel
 
-        crashed = bool(self.state.position[1] < 0.0)
+        crashed = bool(not caught and self.state.position[1] < 0.0)
         terminated = caught or crashed
-        truncated = self.steps >= self.max_steps
+        # Terminal events win at the time limit so agents never receive both
+        # flags for one transition.
+        truncated = self.steps >= self.max_steps and not terminated
         self.terminal_reward = 0.0
         if (terminated or truncated) and not self.terminal_applied:
             self.terminal_reward = (
@@ -227,7 +263,7 @@ class MockUnityBridge:
         return {
             "episode_id": self.episode_id,
             "step_index": self.step_index,
-            "observation": _observation(self.state, arms_closed, control),
+            "observation": _observation(self.state, arm_state, control),
             "reward": float(step_reward),
             "terminated": bool(terminated),
             "truncated": bool(truncated),
@@ -282,10 +318,16 @@ class MockUnityServer:
                 break
             try:
                 request = json.loads(raw.decode("utf-8"))
+                arm_closed = (
+                    bool(request["arm_closed"])
+                    if request.get("has_arm_command", False)
+                    else None
+                )
                 response = self.bridge.exchange(
                     reset=bool(request["reset"]),
                     seed=int(request["seed"]),
                     action=[float(value) for value in request["action"]],
+                    arm_closed=arm_closed,
                 )
             except (KeyError, ValueError, TypeError) as exc:
                 response = {"error": str(exc)}
