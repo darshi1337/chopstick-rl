@@ -62,6 +62,63 @@ jobs:
           fi
           echo "No local configs or run output are tracked."
 
+  wheel:
+    name: Clean wheel install
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: python/uv.lock
+
+      - name: Install Python 3.12.14
+        run: uv python install 3.12.14
+
+      - name: Build the wheel
+        run: uv build --project python --out-dir /tmp/chopstick-dist
+
+      - name: Create a clean environment
+        run: uv venv /tmp/chopstick-wheel-venv --python 3.12.14
+
+      - name: Install CPU PyTorch
+        run: >-
+          uv pip install --python /tmp/chopstick-wheel-venv/bin/python
+          --index-url https://download.pytorch.org/whl/cpu
+          'torch==2.15.0+cpu'
+
+      - name: Install the wheel and remaining dependencies
+        run: >-
+          uv pip install --python /tmp/chopstick-wheel-venv/bin/python
+          --extra-index-url https://pypi.org/simple
+          /tmp/chopstick-dist/*.whl
+
+      - name: Smoke test the installed wheel
+        working-directory: /tmp
+        run: |
+          /tmp/chopstick-wheel-venv/bin/python - <<'PY'
+          import chopstick
+          from chopstick_rl.training.train import load_config
+
+          env = chopstick.make("SuperHeavyCatch-v0", use_unity=False)
+          try:
+              observation, info = env.reset(seed=42)
+              observation, reward, terminated, truncated, info = env.step(
+                  env.action_space.sample()
+              )
+              assert observation.shape == (36,)
+              assert isinstance(reward, float)
+          finally:
+              env.close()
+          assert load_config("configs/ppo.yaml")["algorithm"]["learning_rate"] > 0
+          PY
+          /tmp/chopstick-wheel-venv/bin/python -m chopstick_rl.training.train --algorithm ppo --config configs/ppo.yaml --use-mock --episodes 1 --max-steps 2 --output-dir /tmp/chopstick-wheel-smoke
+          /tmp/chopstick-wheel-venv/bin/python -m chopstick_rl.evaluation.compare --help >/dev/null
+
   workflows:
     name: Workflow lint
     runs-on: ubuntu-latest

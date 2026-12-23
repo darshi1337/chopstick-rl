@@ -35,6 +35,18 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["chopstick", "chopstick_rl"]
 
+# The trainer resolves configs relative to the installed package. Include the
+# YAML files so a clean wheel install has the same configs as a source checkout.
+[tool.hatch.build.targets.wheel.force-include]
+"configs/base.yaml" = "configs/base.yaml"
+"configs/alphazero.yaml" = "configs/alphazero.yaml"
+"configs/dqn.yaml" = "configs/dqn.yaml"
+"configs/grpo.yaml" = "configs/grpo.yaml"
+"configs/pets.yaml" = "configs/pets.yaml"
+"configs/ppo.yaml" = "configs/ppo.yaml"
+"configs/reinforce.yaml" = "configs/reinforce.yaml"
+"configs/trpo.yaml" = "configs/trpo.yaml"
+
 # Use CPU-only PyTorch wheels from the official index. This keeps the isolated
 # environment small; no CUDA runtime is required for Phase 1.
 [[tool.uv.index]]

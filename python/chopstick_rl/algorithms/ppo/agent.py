@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,7 @@ DEFAULTS: dict[str, Any] = {
     "observation_scale": None,
     "init_checkpoint": None,
     "bc_coefficient": 0.0,
+    "reward_scale": 1.0,
 }
 
 
@@ -90,16 +92,38 @@ class PPOAgent(BaseAgent):
         if init_checkpoint:
             checkpoint_path = Path(init_checkpoint)
             if not checkpoint_path.is_absolute() and not checkpoint_path.exists():
-                checkpoint_path = REPO_ROOT / checkpoint_path
+                packaged_checkpoint = (
+                    Path(__file__).resolve().parents[2]
+                    / "checkpoints"
+                    / checkpoint_path.name
+                )
+                if packaged_checkpoint.is_file():
+                    checkpoint_path = packaged_checkpoint
+                else:
+                    checkpoint_path = REPO_ROOT / checkpoint_path
             state = torch.load(checkpoint_path, map_location=self.device, weights_only=False)
             networks = state.get("networks", state)
             if "policy" in networks:
                 self.policy.load_state_dict(networks["policy"], strict=False)
-                import copy
+                imported_scale = state.get("action_scale", networks.get("action_scale"))
+                if imported_scale is not None and settings.get("action_scale") is not None:
+                    old_scale = torch.as_tensor(imported_scale, dtype=torch.float32, device=self.device)
+                    new_scale = torch.as_tensor(settings["action_scale"], dtype=torch.float32, device=self.device)
+                    if old_scale.shape == (ACTION_DIM,) and new_scale.shape == (ACTION_DIM,):
+                        # Preserve the checkpoint's small-signal output while
+                        # changing the physical authority of each control channel.
+                        ratio = old_scale / new_scale
+                        last_layer = self.policy.mean_net.network[-1]
+                        with torch.no_grad():
+                            last_layer.weight.mul_(ratio.unsqueeze(1))
+                            last_layer.bias.mul_(ratio)
                 self.reference_mean_net = copy.deepcopy(self.policy.mean_net).to(self.device)
                 self.reference_mean_net.eval()
                 for parameter in self.reference_mean_net.parameters():
                     parameter.requires_grad_(False)
+            value_state = networks.get("value_network", networks.get("value"))
+            if value_state is not None:
+                self.value_network.load_state_dict(value_state)
             # Re-apply configured exploration std after loading BC weights: the
             # demonstration checkpoint stores a std suited to cloning, not PPO.
             log_std = settings["log_std_init"]
@@ -133,6 +157,8 @@ class PPOAgent(BaseAgent):
         terminated = False
         truncated = False
         info: dict[str, Any] = {}
+        episode_reward = 0.0
+        reward_scale = float(self.config.get("reward_scale", 1.0))
         for _ in range(int(self.config["max_steps"])):
             action = self.act(observation, deterministic=not explore)
             tensor = self._scaled_tensor(observation)
@@ -140,11 +166,12 @@ class PPOAgent(BaseAgent):
             with torch.no_grad():
                 log_probability = float(self.policy.log_prob(tensor, action_tensor).item())
             next_observation, reward, terminated, truncated, info = env.step(action)
+            episode_reward += float(reward)
             self.buffer.add(
                 observation,
                 action,
                 log_probability,
-                float(reward),
+                float(reward) * reward_scale,
                 self._last_value,
                 bool(terminated),
             )
@@ -169,7 +196,7 @@ class PPOAgent(BaseAgent):
             self.update()
         self.episodes += 1
         return {
-            "episode_reward": float(sum(self.buffer.rewards)),
+            "episode_reward": float(episode_reward),
             "steps": len(self.buffer.rewards),
             "model_steps": 0,
             "search_steps": 0,
