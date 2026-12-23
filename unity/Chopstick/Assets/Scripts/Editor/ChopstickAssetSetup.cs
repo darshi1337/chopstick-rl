@@ -50,6 +50,10 @@ namespace Chopstick.Editor
                 0.0f,
                 0.22f);
             CreateUnlitColor("M_ContactPad", new Color(0.06f, 0.06f, 0.07f));
+            CreateUnlitColor("M_FacilityPanel", new Color(0.10f, 0.12f, 0.14f));
+            CreateUnlitColor("M_TankWhite", new Color(0.72f, 0.74f, 0.72f));
+            CreateUnlitColor("M_TreeTrunk", new Color(0.20f, 0.14f, 0.08f));
+            CreateUnlitColor("M_CoastalFoliage", new Color(0.12f, 0.22f, 0.10f));
             CreateSkybox();
 
             AssetDatabase.SaveAssets();

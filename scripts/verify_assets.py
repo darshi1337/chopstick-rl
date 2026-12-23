@@ -144,8 +144,19 @@ def main() -> int:
     assert_names(
         report,
         "LaunchSite.fbx",
-        ["Env_Ground", "Env_LaunchPad", "Env_WaterTank"],
-        {"Env_TargetMarker_": 24},
+        [
+            "Env_Ground",
+            "Env_LaunchPad",
+            "Env_WaterTank",
+            "Env_BackgroundBuilding_A",
+            "Env_BackgroundTree_00_Canopy",
+        ],
+        {
+            "Env_TargetMarker_": 24,
+            "Env_BackgroundBuilding_": 6,
+            "Env_BackgroundTank_": 6,
+            "Env_BackgroundTree_": 16,
+        },
     )
     check_textures()
     print("[verify] all asset checks passed")

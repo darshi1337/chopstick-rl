@@ -6,7 +6,9 @@ All geometry, textures and the skybox are **generated procedurally from source
 code in this repository** (seeded NumPy noise and parametric Blender Python).
 No third-party models, textures or HDRIs were downloaded, so there are no
 external asset licences to manage. Blender 4.5 LTS is used as a tool under the
-GNU GPL; the generated assets are project outputs.
+GNU GPL; the generated assets are project outputs. Public Starbase aerial and
+ground-level images were consulted only as visual references for the background
+layout; no reference imagery is redistributed.
 
 ## Source files
 
@@ -66,10 +68,13 @@ All dimensions are metres; Blender is Z-up and FBX is exported with
   empties to open/close the arms in Phase 4.
 - Arm geometry extends 18 m from each pivot toward the booster at x = 18 m.
 
-### Launch site (`LaunchSite.fbx`, 53 objects)
+### Launch site (`LaunchSite.fbx`, 109 objects)
 
 - 900 m ground plane, octagonal launch pad, flame trench, bollards.
 - Winch building, water tower, pipe runs, and 24 target markers.
+- Six distant assembly buildings, a six-tank propellant farm, and sixteen sparse
+  coastal trees/scrub. New scenery centres are at least 180 m from the pad;
+  these objects are visual-only and do not add physics colliders.
 
 ### Textures
 
@@ -99,7 +104,7 @@ bridge; it does not need to rebuild the Blender assets. See the
 ## Verification performed in Phase 2
 
 - All three Blender scripts ran headlessly and exported FBX files.
-- `scripts/verify_assets.py` re-imported each FBX and confirmed 189/251/53
+- `scripts/verify_assets.py` re-imported each FBX and confirmed 189/251/109
   objects and the required named parts, and opened all eight PNGs with correct
   dimensions.
 - Two NumPy broadcasting bugs in the texture generator were found and fixed
@@ -108,9 +113,9 @@ bridge; it does not need to rebuild the Blender assets. See the
 ## Unity import verification
 
 Unity 6000.3.29f1 imported all three FBX files and compiled the editor scripts.
-Both training and visualization scenes build successfully: 491 mesh renderers
-receive materials, the tower arm pivots and rocket catch pins are found at
-runtime, and the scenes contain the expected cameras and one audio listener.
+Both training and visualization scenes build successfully. A read-only Unity
+import check confirmed the new background objects and materials load correctly;
+the committed scenes retain their existing two static colliders.
 
 ## Visualization and acceptance status
 
