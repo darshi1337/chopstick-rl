@@ -16,7 +16,6 @@ import platform
 import subprocess
 import sys
 import time
-from copy import deepcopy
 from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -40,6 +39,7 @@ from chopstick_rl.algorithms.trpo import TRPOAgent
 from chopstick_rl.environment.chopstick_env import ChopstickEnv
 from chopstick_rl.environment.mock_unity import MockUnityBridge
 from chopstick_rl.environment.unity_bridge import ACTION_SIZE
+from chopstick_rl.training.config import load_config
 
 AGENTS: dict[str, type[BaseAgent]] = {
     "dqn": DQNAgent,
@@ -50,26 +50,12 @@ AGENTS: dict[str, type[BaseAgent]] = {
     "pets": PETSAgent,
     "alphazero": AlphaZeroAgent,
 }
-CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def utc_now() -> str:
     """Return an ISO-8601 UTC timestamp."""
     return datetime.now(UTC).isoformat()
-
-
-def load_config(path: str | Path) -> dict[str, Any]:
-    """Layer an algorithm config over the shared base config."""
-    base = yaml.safe_load((CONFIG_DIR / "base.yaml").read_text(encoding="utf-8"))
-    override = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    merged = deepcopy(base)
-    for key, value in override.items():
-        if isinstance(value, dict) and isinstance(merged.get(key), dict):
-            merged[key].update(value)
-        else:
-            merged[key] = value
-    return merged
 
 
 def make_agent(
