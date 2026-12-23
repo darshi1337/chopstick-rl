@@ -10,6 +10,14 @@ results are indexed in [`docs/results/index.yaml`](results/index.yaml). For the
 experimental procedure itself, see the [benchmark protocol](BENCHMARK_PROTOCOL.md)
 and the [experiments guide](EXPERIMENTS.md).
 
+## Results from your own agent
+
+You can train an external Gymnasium-compatible agent on CHOPSTICK and use this
+policy to evaluate or publish the result. Include the same provenance required
+below: environment and observation versions, Unity scene/host/port, resolved
+reward settings, seeds, checkpoints, commands, hardware, and sample counters.
+Do not label a mock run or a single local Unity run as a published benchmark.
+
 ## Evidence levels
 
 Every run, table, or plot referenced in this repository falls into one of four
@@ -75,9 +83,10 @@ comparison CLIs.
 The machine-readable registry lives at
 [`docs/results/index.yaml`](results/index.yaml).
 
-**Current status:** No live Unity training results have been published yet
-(`results: []`). All current automated checks are `smoke`-level runs against the
-local mock bridge.
+**Current status:** No multi-seed Unity benchmark results have been published
+yet (`results: []`). Automated checks are `smoke`-level runs against the local
+mock bridge; local Unity experiments must go through the evidence process above
+before being published.
 
 When a `reportable` or `strong` result is added:
 

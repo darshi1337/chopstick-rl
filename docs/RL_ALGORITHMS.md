@@ -3,15 +3,24 @@
 This document defines what each of the seven algorithms implements, the
 objectives they optimize, and how they interact with the single common
 environment. Equations are written first so implementations can be reviewed
-against them. All seven now exist as independent PyTorch modules under
-`python/chopstick_rl/algorithms/` and have mock-environment smoke tests; real
-Unity training has not been run here.
+against them. All seven exist as independent PyTorch modules under
+`python/chopstick_rl/algorithms/` and have mock-environment smoke tests.
+Published Unity benchmark results are tracked separately in [RESULTS.md](RESULTS.md).
 
 All algorithms are implemented **independently in PyTorch**. We do not import
 complete implementations from Stable-Baselines3, CleanRL or Unity ML-Agents.
 Infrastructure libraries (NumPy, PyTorch, Gymnasium, TensorBoard, YAML) are fine.
 The seven learners are optional reference implementations; the environment
 accepts any Gymnasium-compatible agent.
+
+## Train your own algorithm
+
+You can bring Stable-Baselines3, CleanRL, a custom PyTorch policy, or another
+Gymnasium-compatible learner without changing these reference implementations.
+Use `chopstick.make("SuperHeavyCatch-v0", use_unity=True)` for Unity training and
+follow the public loop in [API.md](API.md). Use `use_unity=False` only for local
+smoke tests. The equations below document the included baselines, not a
+requirement to use them.
 
 ## 1. Common interface
 

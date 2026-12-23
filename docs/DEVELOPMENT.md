@@ -17,6 +17,19 @@ Unity and Blender are optional. Most contributions only need Python.
 A GPU is optional. The locked PyTorch build is CPU-only. Tests and mock training
 run on a CPU. Real Unity training runs faster on a GPU.
 
+## Using CHOPSTICK to train your own agent
+
+You can use the environment without contributing code or using the bundled
+algorithms. Install the Python environment, open `unity/Chopstick` in Unity
+6000.3.29f1, and enter Play mode on `Training.unity`. Then create the public
+environment with `use_unity=True` and your Unity host/port. The default port is
+`55002`; use `use_unity=False` only for mock smoke tests.
+
+The [README quickstart](../README.md#train-your-own-rl-agent), [API guide](API.md),
+and [custom-agent example](../python/examples/custom_agent.py) show the external
+agent loop. The contributor setup below is for changing the simulator, bridge,
+or reference learners.
+
 ## Local setup
 
 Linux and macOS:
@@ -37,6 +50,29 @@ uv sync --project python
 
 The environment lives in `python/.venv` and is ignored by git. Python 3.12.14 is
 pinned in `python/.python-version`.
+
+## Clean wheel verification
+
+CI and release workflows build the wheel, install it into a fresh environment,
+run a mock environment check and a two-step PPO episode, load `configs/ppo.yaml`
+from the installed package, and check the comparison CLI. For a quick local import and packaged-config check on Ubuntu:
+
+```bash
+uv build --project python --out-dir /tmp/chopstick-dist
+uv venv /tmp/chopstick-wheel-venv --python 3.12.14
+uv pip install --python /tmp/chopstick-wheel-venv/bin/python \
+  --index-url https://download.pytorch.org/whl/cpu 'torch==2.15.0+cpu'
+uv pip install --python /tmp/chopstick-wheel-venv/bin/python \
+  --extra-index-url https://pypi.org/simple /tmp/chopstick-dist/*.whl
+cd /tmp && /tmp/chopstick-wheel-venv/bin/python -c \
+  "import chopstick; from chopstick_rl.training.train import load_config; \
+   chopstick.make('SuperHeavyCatch-v0', use_unity=False).close(); \
+   print(load_config('configs/ppo.yaml')['algorithm']['learning_rate'])"
+```
+
+The explicit CPU PyTorch version keeps the clean environment small and avoids
+CUDA packages. The wheel contains public configs only; local remote configs are
+never packaged.
 
 ## Remote Unity and Intel XPU
 

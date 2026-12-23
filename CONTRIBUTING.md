@@ -8,6 +8,15 @@ Thanks for looking at CHOPSTICK. This project has three parts:
 
 By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
+## Using CHOPSTICK without contributing
+
+You do not need to be a contributor to train your own RL agent. Follow the
+[README quickstart](README.md#train-your-own-rl-agent) to install the Python
+package, start Unity, and connect a custom Gymnasium-compatible agent. The
+[bundled algorithms](docs/RL_ALGORITHMS.md) are optional references; your own
+policy can use the public environment directly. See [SUPPORT.md](SUPPORT.md) if
+you need help with setup or training.
+
 ## Start by running it
 
 Read the [README](README.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)

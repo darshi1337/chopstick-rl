@@ -16,6 +16,18 @@ Rebuild the scenes at any time with the editor menu:
 2. **Chopstick > 2. Build Training Scene**
 3. **Chopstick > 2. Build Visualization Scene**
 
+## Connect your own RL agent
+
+Open `Training.unity` and enter **Play mode**. The `ChopstickBridge` listens on
+UDP `55002` by default. From the repository root, install the Python environment
+with `uv sync --project python`, then create the public environment with
+`use_unity=True` and the matching host/port. Your agent can use any
+Gymnasium-compatible learner; ML-Agents is not required.
+
+See the [README quickstart](../../README.md#train-your-own-rl-agent) and
+[environment contract](../../docs/ENVIRONMENT.md) for the observation, action,
+reward, and optional `arm_closed` command.
+
 ## Target editor
 
 - Unity **6000.3.29f1** (Unity 6.3 LTS), declared in `ProjectSettings/ProjectVersion.txt`.

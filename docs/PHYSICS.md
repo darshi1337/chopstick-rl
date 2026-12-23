@@ -105,6 +105,15 @@ Eight continuous actions:
 Manual keyboard control uses the same interface, so a human can verify the
 simulation and perform a catch before any RL agent exists.
 
+### Notes for agent authors
+
+The default episode starts at `(18, 500, 0)` and targets the catch region at
+`(18, 74, 0)`. Unity steps at a fixed `0.01 s` timestep. Your policy can use the
+documented eight controls without changing any C# code; the optional
+`arm_closed` command controls the arms separately. The initial tilt and other
+physical constants are configurable assets, so record their values with your
+experiment.
+
 ## Grid fins
 
 The four lattice fins are index 0-3 at body azimuths $0^\circ, 90^\circ,
@@ -187,7 +196,9 @@ mirrors these equations with instantaneous actuation and explicit Euler. It is a
 **test reference only**; Unity remains the authoritative simulation.
 
 Manual keys: W/S throttle, A/D gimbal X, Q/E gimbal Z, I/K RCS pitch,
-J/L RCS yaw, U/O RCS roll, Z/C grid-fin pitch, V/B grid-fin yaw.
+J/L RCS yaw, U/O RCS roll, Z/C grid-fin pitch, V/B grid-fin yaw. N closes the
+catch arms and M opens them. The bridge also accepts an optional boolean
+`arm_closed` command alongside the eight rocket channels.
 
 ## Validation plan (Phase 3/4)
 
@@ -205,4 +216,4 @@ gimbal signs and quaternion rotation are implemented and passing. The C# project
 compiles cleanly in Unity 6000.3.29f1, both scenes build, and a live play-mode
 smoke test confirms gravity descent, stable fuel accounting and the UDP bridge
 reset/step contract. Tests 1-6 have not yet been run as a formal Unity test
-suite, so no Unity-trained results are claimed.
+suite. Published Unity benchmark results are tracked separately in [RESULTS.md](RESULTS.md).

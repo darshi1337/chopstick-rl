@@ -8,9 +8,15 @@ lives in [ENVIRONMENT.md](ENVIRONMENT.md); physics assumptions live in
 [PHYSICS.md](PHYSICS.md).
 
 > **Status.** The public facade, Gymnasium registration, reset/step contract,
-> `get_observation()` and the rendering hook are implemented and tested against
-> the in-process mock bridge. A live Unity round-trip with the current grid-fin
-> build is still pending on the Fedora machine.
+> `get_observation()` and the rendering hook are implemented. The mock backend
+> is covered by automated tests, and the live Unity bridge supports the current
+> 36-float/eight-channel contract. Use `use_unity=True` for real training and
+> `use_unity=False` only for smoke tests.
+>
+> Both continuous and discrete modes pass `gymnasium.utils.env_checker.check_env`
+> with `skip_render_check=True`. When using `gymnasium.make`, run the checker on
+> `env.unwrapped`; checking the wrapper stack itself emits Gymnasium's standard
+> recommendation to use the raw environment.
 
 ## Install and import
 
@@ -27,6 +33,36 @@ import chopstick
 `chopstick_rl`, which the reference algorithms, training CLI and tests import
 directly. Standalone `python` blocks in this document run in CI against
 `use_unity=False`; interface sketches are explicitly marked as illustrative.
+
+## Train with your own agent
+
+The bundled learners are optional references. Your agent only needs the public
+spaces and `reset()`/`step()` methods; it does not need to import
+`chopstick_rl.algorithms` or modify Unity.
+
+For live Unity training, start `Training.unity` in Play mode and connect to its
+bridge port (UDP `55002` by default):
+
+<!-- docs-test: illustrative -->
+```python
+import chopstick
+
+env = chopstick.make(
+    "SuperHeavyCatch-v0",
+    use_unity=True,
+    config={"environment": {"unity_host": "127.0.0.1", "unity_port": 55002}},
+)
+observation, info = env.reset(seed=42)
+action = agent.act(observation)  # your policy
+next_observation, reward, terminated, truncated, info = env.step(action)
+agent.update(observation, action, reward, next_observation, terminated, truncated, info)
+env.close()
+```
+
+Use `use_unity=False` for a fast local smoke test. The mock mirrors the public
+contract, but it is not a substitute for Unity physics or published benchmark
+results. The [environment contract](ENVIRONMENT.md) documents every observation,
+action, reward and termination field.
 
 ## Create an environment
 
@@ -106,9 +142,11 @@ implemented yet, so only an empty mapping is accepted. Unknown keys raise
 `ValueError` instead of being silently ignored. Difficulty levels, initial
 altitudes and wind overrides are later-phase work.
 
-### `step(action)`
+### `step(action, arm_closed=None)`
 
-Returns the Gymnasium five-tuple (illustrative unpacking):
+Returns the Gymnasium five-tuple (illustrative unpacking). The optional
+`arm_closed` boolean commands the catch arms for one physics step; omit it for
+proximity-based automatic arm control:
 
 <!-- docs-test: illustrative -->
 ```python
@@ -185,6 +223,11 @@ is quantised to 0/0.5/1 and every other channel to -1/0/+1. The discrete grid is
 a convenience for DQN/AlphaZero-style experiments, not a claim that three levels
 are sufficient for high-performance control.
 
+For custom controllers, `env.step(action, arm_closed=True)` or
+`env.step(action, arm_closed=False)` additionally commands the catch arms for one
+physics step. Omitting `arm_closed` preserves proximity-based automatic control;
+the rocket action and observation schemas do not change.
+
 ```python
 import chopstick
 
@@ -217,6 +260,10 @@ Every response includes an `info` mapping. The current keys are:
 
 Algorithms must not parse Unity internals. Everything public travels through
 this mapping and the observation vector.
+
+Unity has already applied `EpisodeConfig.rewardScale` to the returned reward and
+its components. If your learner applies an additional reward scale, account for
+that explicitly so the update signal is not scaled twice.
 
 ## Rendering
 
@@ -285,15 +332,14 @@ collision detail. Never present mock numbers as benchmark results.
 
 ## Known limitations
 
-- No RGB frames or Python camera feed.
+- No RGB frames or Python camera feed; rendering is owned by the Unity window.
 - No per-episode difficulty/initial-condition options yet.
 - Observation layout is fixed; configurable observation functions are later work.
 - No `chopstick/wrappers/`, `chopstick/rewards/` or `chopstick/spaces/` modules
   yet; those are planned with the developer-experience phase.
-- The 36-float/8-action contract is exercised against the mock bridge and the
-  Python tests, but the Unity grid-fin build still needs its live compile,
-  re-import and round-trip check.
-- No real Unity training results are claimed; mock runs are smoke tests only.
+- The mock backend does not reproduce every Unity collision detail.
+- Published multi-seed Unity benchmark results are tracked separately in
+  [RESULTS.md](RESULTS.md); mock runs are smoke tests only.
 
 ## Related documents
 
