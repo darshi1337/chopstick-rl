@@ -19,11 +19,11 @@ name to use.
 
 ## What Counts
 
-CHOPSTICK is a local research project. It has a Python training stack, a Unity
-simulation and generated Blender assets. The Unity bridge uses plain JSON over
-UDP with no authentication. This is a trust boundary, not a bug: run Unity and
-the trainer on a trusted network and do not expose the bridge port to the
-internet.
+CHOPSTICK is an open environment for training custom RL agents. It has a Python
+training stack, a Unity simulation and generated Blender assets. The Unity bridge
+uses plain JSON over UDP with no authentication. This is a trust boundary, not a
+bug: external users should run Unity and their trainer on a trusted network and
+do not expose the bridge port to the internet.
 
 Examples of reports that count:
 

@@ -3,12 +3,25 @@
 The Phase 6-7 machinery is implemented: one training CLI, seven YAML configs,
 resolved config and run metadata, checkpoints, episode CSVs, TensorBoard logs, a
 PID baseline, comparison summaries and four Matplotlib figures. The full path is
-exercised against the local mock in the test suite. **No real Unity results exist
-yet and none are claimed here.** Run multi-seed experiments against Unity before
-using these plots for comparisons; see the
+exercised against the local mock in the test suite. Local Unity runs and mock
+runs are not automatically published benchmark results; use the
 [results and claims policy](RESULTS.md),
 [benchmark protocol](BENCHMARK_PROTOCOL.md), and
 [results index](results/index.yaml).
+
+## Train your own agent
+
+The bundled trainer is optional. If you bring your own RL algorithm, create the
+environment with `chopstick.make("SuperHeavyCatch-v0", use_unity=True)` and run
+your own rollout/update loop using the public API in [API.md](API.md). Start
+`Training.unity` in Play mode and set the Unity host/port in your local config.
+Use `--use-mock` only when you are testing the bundled trainer or your own mock
+integration, not when reporting Unity results.
+
+For reproducible experiments with the included algorithms, use the common CLI
+below. External agents should record the same seeds, resolved environment
+settings, Unity version, reward configuration and step counts so their results
+can be compared honestly.
 
 ## Common training interface
 
@@ -45,6 +58,12 @@ configs set it. The trainer also checks the algorithm's declared action-space
 type against the resolved environment and fails loudly on a mismatch.
 
 Hyperparameters live in YAML, never hardcoded in the algorithm modules.
+Configs are validated when loaded: unknown sections or keys, wrong types, and
+invalid ports or control modes fail with the full path (for example,
+`algorithm.learnign_rate`). Installed wheels include the public YAML configs,
+and `load_config("configs/ppo.yaml")` also resolves them from the package when
+the current directory does not contain that path. Machine-specific
+`local*.yaml` files are never included in the wheel.
 
 ## Multi-worker runs
 
@@ -195,5 +214,7 @@ the same metric table.
 6. All algorithms were trained on the same environment version.
 
 The Python-side checks for 1-5 run against the mock bridge in `pytest`. The
-Unity-editor round-trip in step 1 and any real Unity training results still
-require the Unity machine; see [Project status](../README.md#project-status).
+Unity-editor round-trip in step 1 and any published Unity training results
+require the Unity machine and the evidence procedure in
+[BENCHMARK_PROTOCOL.md](BENCHMARK_PROTOCOL.md); see
+[Project status](../README.md#project-status).

@@ -1,5 +1,14 @@
 # Getting Help with CHOPSTICK
 
+## Training your own RL agent
+
+Start with the [README quickstart](README.md#train-your-own-rl-agent), the
+[API guide](docs/API.md), and the [custom-agent example](python/examples/custom_agent.py).
+You can use any Gymnasium-compatible agent; the bundled learners are optional.
+When asking for help, include your Python/Unity versions, Unity host and port,
+action/observation shapes, and the `termination_reason` or reward diagnostics
+from the failing episode.
+
 ## Questions about setup or use
 
 Open a [Q&A discussion](https://github.com/darshi1337/chopstick-rl/discussions/categories/q-a).

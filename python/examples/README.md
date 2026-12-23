@@ -5,6 +5,18 @@ importing internal training modules. See [docs/API.md](../../docs/API.md) for
 the full environment contract and [docs/DEVELOPMENT.md](../../docs/DEVELOPMENT.md)
 for local setup.
 
+## Bring your own RL agent
+
+These examples use only the public `chopstick` API. You can replace the random
+policy with Stable-Baselines3, CleanRL, a custom PyTorch agent, or your own
+training loop. For live Unity training, start `Training.unity` in Play mode and
+create the environment with `use_unity=True` and the Unity host/port. Use the
+default mock only for smoke tests.
+
+The [README quickstart](../../README.md#train-your-own-rl-agent) shows the full
+external-agent loop, and [docs/API.md](../../docs/API.md) documents the spaces,
+rewards, and diagnostics.
+
 ## Runnable examples
 
 | Script | Purpose | Default backend | Requirements |

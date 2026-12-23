@@ -6,9 +6,10 @@
    catch rules. Every agent, including the seven bundled learners and any
    external Gymnasium agent, talks to the same observation/action contract; no
    algorithm gets a private environment.
-2. **Physics is independent of RL.** C# never imports learning code, and Python
-   never reimplements the dynamics. The only shared artifact is the numeric
-   observation/action schema.
+2. **Physics is independent of RL.** C# never imports learning code. Unity owns
+   the authoritative dynamics; the Python reference model is explicitly a mock
+   and smoke-test backend. The shared artifact is the numeric observation/action
+   schema.
 3. **Independent algorithm implementations.** Each algorithm under
    `python/chopstick_rl/algorithms/` owns its own loss, optimizer loop and
    buffer code using PyTorch primitives. No Stable-Baselines3, CleanRL or
@@ -37,6 +38,14 @@
 | `python/chopstick_rl/evaluation/` | Metrics, seeds, PID baseline, comparison tables |
 | `python/chopstick_rl/visualization/` | TensorBoard writers and Matplotlib figures |
 | `experiments/` | Configurations and immutable run outputs |
+
+## External agent integration
+
+People training their own agents do not need to change this architecture or use
+the bundled learners. They import `chopstick`, create `SuperHeavyCatch-v0` with
+`use_unity=True`, and connect any Gymnasium-compatible policy to the public
+spaces and five-value `step()` API. The Unity editor can run on the same machine
+or a remote host; only the UDP host/port changes.
 
 ## Public API layer
 
@@ -97,7 +106,8 @@ Protocol (implemented in Phase 5):
 
 - Transport: UDP on `127.0.0.1:55002` (configurable with
   `environment.unity_port` and per worker).
-- Request: `{episode_id, step_index, action, reset, seed}`.
+- Request: `{episode_id, step_index, action, reset, seed}` with optional
+  `has_arm_command` and `arm_closed` fields for explicit arm control.
 - Response: `{episode_id, step_index, observation, reward, terminated, truncated, info}`.
 - Observations are float arrays normalized by documented constants; `info` carries
   catch diagnostics and component rewards.
@@ -146,9 +156,10 @@ Implemented in Phase 3: configurable C# rigid-body dynamics, engine/gimbal/RCS,
 fuel and wind, a manual keyboard controller, and a Python reference model used
 for executable equation tests.
 
-Implemented in Phase 4: scripted catch arms, hardpoint/tip alignment checks,
-catch validation with dwell and safety limits, collision-based unsafe-contact
-reporting, and a Python reference validator with tests.
+Implemented in Phase 4: motor-driven catch arms with physics colliders,
+hardpoint/tip alignment checks, catch validation with dwell and safety limits,
+a fixed-joint catch latch, collision-based unsafe-contact reporting, optional
+Python/Unity arm commands, and a Python reference mechanism with tests.
 
 Implemented in Phase 5: the 36-float observation builder, shared reward
 calculator, UDP/JSON bridge on the Unity side, and the Python `ChopstickEnv`,
@@ -164,11 +175,11 @@ artifacts and true non-updating evaluation, seven YAML configs, episode CSV/
 TensorBoard logging, checkpoints, PID baseline, a comparison CLI, metrics and
 four Matplotlib figures.
 
-The C# project compiled cleanly in Unity 6000.3.29f1 and a live play-mode UDP
-round-trip passed on the preceding 33-float build. The grid-fin update (36-float
-observations, 8 actions) still needs its Unity compile, re-import and live
-round-trip verified on the Fedora machine. **No real Unity training results are
-reported yet**; algorithm smoke tests still use the mock environment.
+The C# project compiles cleanly in Unity 6000.3.29f1. Live play-mode UDP
+reset/step and explicit arm-command checks passed with the 36-float/eight-channel
+contract, and a scripted play-mode acceptance run validated the arm dwell and
+fixed-joint catch latch. Bundled algorithm smoke tests use the mock environment;
+published Unity benchmark results are tracked separately in [RESULTS.md](RESULTS.md).
 
 All Phase 1-7 module boundaries now contain implementations: Python algorithms,
 environment, networks, training, evaluation, visualization, Unity scripts and

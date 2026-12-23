@@ -42,9 +42,11 @@ Conduct.
 
 ## Scope
 
-This Code of Conduct applies everywhere in our community. It also applies when
-someone speaks for our community in public. For example, the person uses an
-official email address, posts on social media, or joins an event.
+This Code of Conduct applies everywhere in our community, including people using
+CHOPSTICK to train their own RL agents and people contributing to the project.
+It also applies when someone speaks for our community in public. For example,
+the person uses an official email address, posts on social media, or joins an
+event.
 
 ## Enforcement
 

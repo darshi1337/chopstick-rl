@@ -5,6 +5,15 @@ that results qualify as `reportable` or `strong` under
 [the results and claims policy](RESULTS.md). For CLI flags and directory layouts,
 see [the experiments guide](EXPERIMENTS.md).
 
+## Training your own agent
+
+This protocol applies to external agents as well as the bundled learners. Record
+your algorithm and dependency versions, the exact Unity host/port and scene,
+the observation/action contract, reward configuration, seeds, and all step
+counters. Use live Unity for any result you want to compare with the reference
+baselines; mock runs remain smoke tests. The public integration contract is in
+[API.md](API.md).
+
 ## 1. Environment and provenance prerequisites
 
 Before starting a benchmark sweep:

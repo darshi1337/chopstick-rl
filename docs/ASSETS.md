@@ -77,6 +77,14 @@ All dimensions are metres; Blender is Z-up and FBX is exported with
 albedo/normal/roughness, and a 2048×1024 equirectangular sky with procedural
 clouds. All textures are seeded and deterministic.
 
+## Using the project for RL training
+
+Open `unity/Chopstick` in Unity 6000.3.29f1 and use the committed `Training.unity`
+scene for data collection. Your external agent connects through the Python
+bridge; it does not need to rebuild the Blender assets. See the
+[README quickstart](../README.md#train-your-own-rl-agent) and
+[Unity project guide](../unity/Chopstick/README.md).
+
 ## Unity setup steps (requires Unity 6000.3.29f1)
 
 1. Open `unity/Chopstick` in Unity Hub (**Add > Add project from disk**).
@@ -104,10 +112,9 @@ Both training and visualization scenes build successfully: 491 mesh renderers
 receive materials, the tower arm pivots and rocket catch pins are found at
 runtime, and the scenes contain the expected cameras and one audio listener.
 
-## Not yet done
+## Visualization and acceptance status
 
-- Engine plume particles, exhaust ignition animation, clouds as geometry and
-  live telemetry overlay are future visualization work; they are not part of the
-  RL environment contract.
-- The catch mechanism is wired and driven at runtime, but a full manual catch
-  acceptance run has not been recorded.
+The current tree also includes exhaust-flame and telemetry scripts. These are
+visualization features, not requirements of the RL observation/action contract.
+A full manual catch acceptance run and a published multi-seed Unity benchmark
+are still separate validation work; see [RESULTS.md](RESULTS.md).

@@ -100,7 +100,41 @@ python/.venv/bin/python scripts/verify_assets.py
 The verifier checks named parts, not only file size. A renamed object can pass
 the Blender build and still fail the Unity import.
 
+## Training your own agent
+
+### Unity does not respond to your agent
+
+Confirm that `Training.unity` is in Play mode and that the Unity console shows
+the bridge listening on the configured port. Check `environment.unity_host` and
+`environment.unity_port` in your local config; the default is `127.0.0.1:55002`.
+Run `scripts/check_bridge.py` before starting a long training run. The bridge is
+unauthenticated UDP, so use a trusted network.
+
+### Your agent is using the mock instead of Unity
+
+Pass `use_unity=True` (the default) to `chopstick.make`. `use_unity=False` is
+only for fast API and training-loop smoke tests; its results are not Unity
+physics results.
+
+### Your reward or learning curve looks incorrectly scaled
+
+Unity has already applied `EpisodeConfig.rewardScale` to the returned reward and
+component diagnostics. Check whether your agent applies another reward scale.
+Also inspect `info["termination_reason"]`, `info["catch_success"]`, and the
+reward components instead of relying on episode return alone.
+
+### Your agent cannot see the simulation
+
+Python currently receives numerical observations, not RGB frames. Use the Unity
+window for visualization and the 36-float observation vector for learning.
+
 ## Training and experiments
+
+### Config validation rejects a local file
+
+Unknown keys now fail instead of being silently ignored. If an older local config
+contains `algorithmn`, rename it to `algorithm`; also check for typos such as
+`learnign_rate`. The error message includes the full key path.
 
 ### A mock run is fast but the policy is bad
 
