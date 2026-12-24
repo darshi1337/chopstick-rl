@@ -79,6 +79,7 @@ def main() -> int:
     try:
         import chopstick
         import gymnasium as gym
+        from chopstick_rl.environment.unity_bridge import OBSERVATION_SIZE
 
         if chopstick.ENV_ID not in gym.envs.registry:
             failures.append("SuperHeavyCatch-v0 is not registered with Gymnasium")
@@ -86,7 +87,7 @@ def main() -> int:
             env = chopstick.make(chopstick.ENV_ID, use_unity=False)
             try:
                 observation, info = env.reset(seed=0)
-                if observation.shape != (36,) or not isinstance(info, dict):
+                if observation.shape != (OBSERVATION_SIZE,) or not isinstance(info, dict):
                     failures.append("public API returned an invalid reset result")
             finally:
                 env.close()

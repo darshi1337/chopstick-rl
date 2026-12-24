@@ -14,7 +14,10 @@ from typing import Any
 
 import numpy as np
 
-from chopstick_rl.environment.unity_bridge import ACTION_SIZE
+from chopstick_rl.environment.unity_bridge import (
+    ACTION_SIZE,
+    EXPECTED_OBSERVATION_VERSION,
+)
 from chopstick_rl.utilities.reference_catch import (
     ArmState,
     CatchCriteria,
@@ -138,7 +141,7 @@ class MockUnityBridge:
                 "terminated": False,
                 "truncated": False,
                 "info": {
-                    "observation_version": 2,
+                    "observation_version": EXPECTED_OBSERVATION_VERSION,
                     "catch_success": False,
                     "position_error": float(np.linalg.norm(pin - TARGET)),
                     "relative_velocity": float(np.linalg.norm(self.state.velocity)),
@@ -268,7 +271,7 @@ class MockUnityBridge:
             "terminated": bool(terminated),
             "truncated": bool(truncated),
             "info": {
-                "observation_version": 2,
+                "observation_version": EXPECTED_OBSERVATION_VERSION,
                 "catch_success": bool(caught),
                 "position_error": distance,
                 "relative_velocity": measurement.relative_velocity,

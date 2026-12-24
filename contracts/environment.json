@@ -1,0 +1,52 @@
+{
+  "observation_version": 2,
+  "observation_size": 36,
+  "action_size": 8,
+  "discrete_levels": 3,
+  "discrete_actions": 6561,
+  "observation_sanity_range": [-100.0, 100.0],
+  "channels": [
+    {"indices": [0, 1, 2], "name": "rocket_position", "normalization": "divide by positionScale"},
+    {"indices": [3, 4, 5], "name": "linear_velocity", "normalization": "divide by velocityScale"},
+    {"indices": [6, 7, 8, 9], "name": "orientation_quaternion", "normalization": "unit norm (x,y,z,w)"},
+    {"indices": [10, 11, 12], "name": "angular_velocity", "normalization": "divide by angularScale"},
+    {"indices": [13], "name": "fuel_remaining", "normalization": "fraction [0, 1]"},
+    {"indices": [14, 15, 16], "name": "target_position", "normalization": "divide by positionScale"},
+    {"indices": [17, 18, 19], "name": "relative_position", "normalization": "divide by positionScale"},
+    {"indices": [20, 21, 22], "name": "linear_velocity_duplicate", "normalization": "divide by velocityScale"},
+    {"indices": [23, 24, 25, 26], "name": "target_orientation_quaternion", "normalization": "unit norm (x,y,z,w)"},
+    {"indices": [27, 28, 29], "name": "arm_state", "normalization": "normalized arm angles and engagement flag"},
+    {"indices": [30, 31, 32], "name": "wind", "normalization": "divide by maxWindSpeed"},
+    {"indices": [33], "name": "fin_pitch", "normalization": "[-1, 1]"},
+    {"indices": [34], "name": "fin_yaw", "normalization": "[-1, 1]"},
+    {"indices": [35], "name": "dynamic_pressure", "normalization": "divide by dynamicPressureScale"}
+  ],
+  "actions": [
+    {"index": 0, "name": "main_throttle", "range": [0.0, 1.0]},
+    {"index": 1, "name": "gimbal_x", "range": [-1.0, 1.0]},
+    {"index": 2, "name": "gimbal_z", "range": [-1.0, 1.0]},
+    {"index": 3, "name": "rcs_pitch", "range": [-1.0, 1.0]},
+    {"index": 4, "name": "rcs_yaw", "range": [-1.0, 1.0]},
+    {"index": 5, "name": "rcs_roll", "range": [-1.0, 1.0]},
+    {"index": 6, "name": "fin_pitch", "range": [-1.0, 1.0]},
+    {"index": 7, "name": "fin_yaw", "range": [-1.0, 1.0]}
+  ],
+  "required_info_keys": [
+    "observation_version",
+    "catch_success",
+    "termination_reason",
+    "position_error",
+    "relative_velocity",
+    "orientation_error",
+    "fuel_used",
+    "reward_progress",
+    "reward_alignment",
+    "reward_orientation",
+    "reward_velocity",
+    "reward_angular",
+    "reward_fuel",
+    "reward_time",
+    "reward_terminal",
+    "episode_reward"
+  ]
+}

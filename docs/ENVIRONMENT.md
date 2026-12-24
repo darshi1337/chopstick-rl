@@ -1,6 +1,10 @@
 # Environment contract
 
 The environment contract was specified in Phase 1 and is implemented in Phase 5.
+The machine-readable source of truth lives in
+[`contracts/environment.json`](../contracts/environment.json) and is checked
+against Python and C# sources by
+`python/tests/unit/test_environment_contract.py`.
 Every algorithm uses this exact contract; differences in action granularity are
 documented in [RL_ALGORITHMS.md](RL_ALGORITHMS.md#2-action-space-differences).
 The public entry point and custom-agent guide are in [API.md](API.md).
