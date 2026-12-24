@@ -21,7 +21,9 @@ integration, not when reporting Unity results.
 For reproducible experiments with the included algorithms, use the common CLI
 below. External agents should record the same seeds, resolved environment
 settings, Unity version, reward configuration and step counts so their results
-can be compared honestly.
+can be compared honestly. See the
+[deterministic reset and seed contract](ENVIRONMENT.md#deterministic-reset-and-seed-contract)
+for what `reset(seed=...)` seeds in Python and Unity.
 
 ## Common training interface
 
