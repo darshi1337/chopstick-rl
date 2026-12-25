@@ -351,3 +351,121 @@ def test_alphazero_search_is_bounded_and_normalized() -> None:
     assert np.isclose(result.sum(), 1.0)
     assert np.count_nonzero(result) <= 8
     assert agent.search_steps == 3
+
+
+def test_checkpoint_schema_and_exact_resume(tmp_path: Path) -> None:
+    """save() persists schema, optimizer, RNG and counters; load() resumes identically."""
+    from chopstick_rl.algorithms.base import CHECKPOINT_FORMAT_VERSION
+    from chopstick_rl.algorithms.common import set_seed
+
+    config = {**SHORT, "hidden_sizes": (8, 8), "epochs": 2, "minibatch_size": 2}
+    set_seed(11)
+    env_a = ChopstickEnv(use_unity=False, bridge=MockUnityBridge(seed=11, max_steps=4))
+    env_b = ChopstickEnv(use_unity=False, bridge=MockUnityBridge(seed=11, max_steps=4))
+    try:
+        agent = PPOAgent(36, config)
+        agent.run_episode(env_a, seed=11)
+
+        path = tmp_path / "ppo_resume.pt"
+        agent.save(path)
+
+        payload = torch.load(path, map_location="cpu", weights_only=False)
+        assert payload["format_version"] == CHECKPOINT_FORMAT_VERSION
+        assert isinstance(payload["library_version"], str) and payload["library_version"]
+        assert payload["algorithm"] == "ppo"
+        assert payload["observation_size"] == 36
+        assert payload["action_size"] == 8
+        assert payload["config_hash"] == agent.config_hash()
+        assert "optimizer" in payload["optimizers"]
+        assert isinstance(payload["schedulers"], dict)
+        assert {"python", "numpy", "torch"} <= set(payload["rng_state"])
+        assert payload["total_steps"] == agent.total_steps
+        assert payload["episodes"] == agent.episodes
+        assert payload["model_steps"] == agent.model_steps
+        assert payload["search_steps"] == agent.search_steps
+
+        # Snapshot saved parameters and optimizer state, then advance `agent`
+        # before creating `restored` so `PPOAgent.__init__` does not mutate the
+        # global RNG seen by `agent.run_episode`.
+        saved_params = [param.detach().clone() for param in agent.policy.parameters()]
+        agent.run_episode(env_a, seed=12)
+
+        restored = PPOAgent(36, config)
+        restored.load(path)
+        assert restored.total_steps < agent.total_steps
+        for param_a, param_b in zip(saved_params, restored.policy.parameters()):
+            assert torch.equal(param_a, param_b)
+        assert len(restored.optimizer.state_dict()["state"]) > 0
+
+        restored.run_episode(env_b, seed=12)
+
+        for param_a, param_b in zip(agent.policy.parameters(), restored.policy.parameters()):
+            assert torch.allclose(param_a, param_b)
+        state_a = agent.optimizer.state_dict()["state"]
+        state_b = restored.optimizer.state_dict()["state"]
+        assert state_a.keys() == state_b.keys()
+        for key in state_a:
+            assert torch.allclose(state_a[key]["exp_avg"], state_b[key]["exp_avg"])
+            assert torch.allclose(state_a[key]["exp_avg_sq"], state_b[key]["exp_avg_sq"])
+    finally:
+        env_a.close()
+        env_b.close()
+
+
+def test_checkpoint_rejects_incompatible_metadata(tmp_path: Path) -> None:
+    """load() rejects mismatched format_version, sizes, and algorithm config."""
+    config = {**SHORT, "hidden_sizes": (8, 8)}
+    ppo = PPOAgent(36, config)
+    path = tmp_path / "ppo.pt"
+    ppo.save(path)
+
+    with pytest.raises(ValueError, match="observation_size"):
+        PPOAgent(12, config).load(path)
+
+    with pytest.raises(ValueError, match="config_hash"):
+        PPOAgent(36, {**config, "learning_rate": 1e-2}).load(path)
+
+    dqn_path = tmp_path / "dqn.pt"
+    DQNAgent(36, {**SHORT, "hidden_sizes": (8, 8), "discrete_actions": 27}).save(dqn_path)
+    with pytest.raises(ValueError, match="action_size"):
+        DQNAgent(36, {**SHORT, "hidden_sizes": (8, 8), "discrete_actions": 9}).load(dqn_path)
+
+    bad_version = torch.load(path, map_location="cpu", weights_only=False)
+    bad_version["format_version"] = 999
+    bad_path = tmp_path / "bad_version.pt"
+    torch.save(bad_version, bad_path)
+    with pytest.raises(ValueError, match="format_version"):
+        PPOAgent(36, config).load(bad_path)
+
+
+def test_resume_restores_step_counters(tmp_path: Path) -> None:
+    """--resume loads the checkpoint and accumulates agent step counters."""
+    import json
+
+    import yaml
+    from chopstick_rl.training.train import main
+
+    config = yaml.safe_load((ROOT / "python" / "configs" / "ppo.yaml").read_text(encoding="utf-8"))
+    config["algorithm"]["max_steps"] = 3
+    config["algorithm"]["minibatch_size"] = 2
+    config_path = tmp_path / "ppo_short.yaml"
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    output = tmp_path / "run"
+    common = [
+        "--algorithm",
+        "ppo",
+        "--config",
+        str(config_path),
+        "--episodes",
+        "1",
+        "--max-steps",
+        "3",
+        "--use-mock",
+        "--output-dir",
+        str(output),
+    ]
+    assert main(common) == 0
+    first_summary = json.loads((output / "summary.json").read_text(encoding="utf-8"))
+    assert main([*common, "--resume"]) == 0
+    resumed_summary = json.loads((output / "summary.json").read_text(encoding="utf-8"))
+    assert resumed_summary["agent_total_steps"] > first_summary["agent_total_steps"]

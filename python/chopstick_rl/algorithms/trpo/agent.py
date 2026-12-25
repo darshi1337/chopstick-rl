@@ -248,3 +248,12 @@ class TRPOAgent(BaseAgent):
         """Restore checkpoint state."""
         self.policy.load_state_dict(state["policy"])
         self.value_network.load_state_dict(state["value_network"])
+
+    def optimizers_state(self) -> dict[str, Any]:
+        """Return optimizer checkpoint state."""
+        return {"value_optimizer": self.value_optimizer.state_dict()}
+
+    def load_optimizers_state(self, state: dict[str, Any]) -> None:
+        """Restore optimizer checkpoint state."""
+        if "value_optimizer" in state:
+            self.value_optimizer.load_state_dict(state["value_optimizer"])

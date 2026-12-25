@@ -3,11 +3,66 @@
 from __future__ import annotations
 
 import abc
+import hashlib
+import json
+import random
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import torch
+
+from chopstick_rl.environment.unity_bridge import ACTION_SIZE
+
+CHECKPOINT_FORMAT_VERSION = 1
+
+
+def _library_version() -> str:
+    """Return the installed chopstick-rl package version, if available."""
+    try:
+        return version("chopstick-rl")
+    except PackageNotFoundError:
+        return "unknown"
+
+
+def _json_safe(value: Any) -> Any:
+    """Convert config values into JSON-serializable primitives."""
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, np.generic):
+        return value.item()
+    return value
+
+
+def _capture_rng_state() -> dict[str, Any]:
+    """Capture Python, NumPy, and PyTorch RNG states."""
+    state: dict[str, Any] = {
+        "python": random.getstate(),
+        "numpy": np.random.get_state(),
+        "torch": torch.get_rng_state(),
+    }
+    if torch.cuda.is_available():
+        state["torch_cuda"] = torch.cuda.get_rng_state_all()
+    return state
+
+
+def _restore_rng_state(state: dict[str, Any]) -> None:
+    """Restore Python, NumPy, and PyTorch RNG states."""
+    if "python" in state:
+        random.setstate(state["python"])
+    if "numpy" in state:
+        np.random.set_state(state["numpy"])
+    if "torch" in state:
+        torch.set_rng_state(state["torch"].to(dtype=torch.uint8, device="cpu"))
+    if torch.cuda.is_available() and state.get("torch_cuda") is not None:
+        torch.cuda.set_rng_state_all(
+            [tensor.to(dtype=torch.uint8, device="cpu") for tensor in state["torch_cuda"]]
+        )
 
 
 class BaseAgent(abc.ABC):
@@ -42,6 +97,13 @@ class BaseAgent(abc.ABC):
             self.observation_dim = int(np.prod(shape))
         self.config = config or {}
         self.device = torch.device(device)
+        action_space = getattr(self.env, "action_space", None)
+        if hasattr(action_space, "n"):
+            self.action_size = int(action_space.n)
+        elif getattr(action_space, "shape", None):
+            self.action_size = int(np.prod(action_space.shape))
+        else:
+            self.action_size = ACTION_SIZE
         self.total_steps = 0
         self.episodes = 0
         self.model_steps = 0
@@ -155,28 +217,102 @@ class BaseAgent(abc.ABC):
     def load_networks_state(self, state: dict[str, Any]) -> None:
         """Restore network state."""
 
+    def optimizers_state(self) -> dict[str, Any]:
+        """Return serializable optimizer state."""
+        return {}
+
+    def load_optimizers_state(self, state: dict[str, Any]) -> None:
+        """Restore optimizer state."""
+
+    def schedulers_state(self) -> dict[str, Any]:
+        """Return serializable learning-rate scheduler state."""
+        return {}
+
+    def load_schedulers_state(self, state: dict[str, Any]) -> None:
+        """Restore learning-rate scheduler state."""
+
+    def config_hash(self) -> str:
+        """Return a stable SHA-256 hash of the resolved algorithm config."""
+        canonical = json.dumps(
+            _json_safe(self.config),
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
     def save(self, path: str | Path) -> None:
-        """Write a checkpoint."""
+        """Write a versioned checkpoint with weights, optimizer, RNG and counters."""
         destination = Path(path)
         destination.parent.mkdir(parents=True, exist_ok=True)
         torch.save(
             {
+                "format_version": CHECKPOINT_FORMAT_VERSION,
+                "library_version": _library_version(),
                 "algorithm": self.name,
+                "observation_size": int(self.observation_dim),
+                "action_size": int(self.action_size),
+                "config_hash": self.config_hash(),
                 "networks": self.networks_state(),
-                "total_steps": self.total_steps,
-                "episodes": self.episodes,
+                "optimizers": self.optimizers_state(),
+                "schedulers": self.schedulers_state(),
+                "rng_state": _capture_rng_state(),
+                "total_steps": int(self.total_steps),
+                "episodes": int(self.episodes),
+                "model_steps": int(self.model_steps),
+                "search_steps": int(self.search_steps),
             },
             destination,
         )
 
     def load(self, path: str | Path) -> None:
-        """Read a checkpoint and reject a mismatched algorithm."""
+        """Read a checkpoint and reject incompatible schema, sizes, or config."""
         checkpoint = torch.load(path, map_location=self.device, weights_only=False)
+        if not isinstance(checkpoint, dict):
+            raise TypeError("checkpoint payload must be a mapping")
+
+        version_value = checkpoint.get("format_version")
+        if version_value != CHECKPOINT_FORMAT_VERSION:
+            raise ValueError(
+                f"unsupported checkpoint format_version {version_value!r}; "
+                f"expected {CHECKPOINT_FORMAT_VERSION}"
+            )
+
         algorithm = checkpoint.get("algorithm")
-        if algorithm not in (None, self.name):
+        if algorithm != self.name:
             raise ValueError(
                 f"checkpoint is for {algorithm!r}, but this agent is {self.name!r}"
             )
+
+        observation_size = checkpoint.get("observation_size")
+        if observation_size != self.observation_dim:
+            raise ValueError(
+                f"checkpoint observation_size {observation_size!r} does not match "
+                f"agent observation_dim {self.observation_dim!r}"
+            )
+
+        action_size = checkpoint.get("action_size")
+        if action_size != self.action_size:
+            raise ValueError(
+                f"checkpoint action_size {action_size!r} does not match "
+                f"agent action_size {self.action_size!r}"
+            )
+
+        expected_hash = self.config_hash()
+        ckpt_hash = checkpoint.get("config_hash")
+        if ckpt_hash != expected_hash:
+            raise ValueError(
+                f"checkpoint config_hash {ckpt_hash!r} does not match "
+                f"agent config_hash {expected_hash!r}"
+            )
+
         self.load_networks_state(checkpoint["networks"])
+        self.load_optimizers_state(checkpoint.get("optimizers", {}))
+        self.load_schedulers_state(checkpoint.get("schedulers", {}))
+        if "rng_state" in checkpoint and isinstance(checkpoint["rng_state"], dict):
+            _restore_rng_state(checkpoint["rng_state"])
+
         self.total_steps = int(checkpoint.get("total_steps", 0))
         self.episodes = int(checkpoint.get("episodes", 0))
+        self.model_steps = int(checkpoint.get("model_steps", 0))
+        self.search_steps = int(checkpoint.get("search_steps", 0))

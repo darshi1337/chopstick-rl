@@ -93,6 +93,7 @@ class AlphaZeroAgent(BaseAgent):
         settings = dict(DEFAULTS)
         settings.update(self.config)
         self.config = settings
+        self.action_size = DISCRETE_ACTIONS
         self.network = PolicyValueNetwork(
             self.observation_dim, settings["hidden_sizes"]
         ).to(self.device)
@@ -344,13 +345,23 @@ class AlphaZeroAgent(BaseAgent):
         return {
             "network": self.network.state_dict(),
             "dynamics": self.dynamics.state_dict(),
-            "search_steps": self.search_steps,
-            "model_steps": self.model_steps,
         }
 
     def load_networks_state(self, state: dict[str, Any]) -> None:
         """Restore checkpoint state."""
         self.network.load_state_dict(state["network"])
         self.dynamics.load_state_dict(state["dynamics"])
-        self.search_steps = int(state.get("search_steps", self.search_steps))
-        self.model_steps = int(state.get("model_steps", self.model_steps))
+
+    def optimizers_state(self) -> dict[str, Any]:
+        """Return optimizer checkpoint state."""
+        return {
+            "optimizer": self.optimizer.state_dict(),
+            "dynamics_optimizer": self.dynamics_optimizer.state_dict(),
+        }
+
+    def load_optimizers_state(self, state: dict[str, Any]) -> None:
+        """Restore optimizer checkpoint state."""
+        if "optimizer" in state:
+            self.optimizer.load_state_dict(state["optimizer"])
+        if "dynamics_optimizer" in state:
+            self.dynamics_optimizer.load_state_dict(state["dynamics_optimizer"])

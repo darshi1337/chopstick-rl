@@ -219,13 +219,18 @@ class PETSAgent(BaseAgent):
 
     def networks_state(self) -> dict[str, Any]:
         """Return checkpoint state."""
-        return {
-            "models": [model.state_dict() for model in self.models],
-            "model_steps": self.model_steps,
-        }
+        return {"models": [model.state_dict() for model in self.models]}
 
     def load_networks_state(self, state: dict[str, Any]) -> None:
         """Restore checkpoint state."""
         for model, model_state in zip(self.models, state["models"]):
             model.load_state_dict(model_state)
-        self.model_steps = int(state.get("model_steps", 0))
+
+    def optimizers_state(self) -> dict[str, Any]:
+        """Return optimizer checkpoint state."""
+        return {"optimizers": [opt.state_dict() for opt in self.optimizers]}
+
+    def load_optimizers_state(self, state: dict[str, Any]) -> None:
+        """Restore optimizer checkpoint state."""
+        for opt, opt_state in zip(self.optimizers, state.get("optimizers", [])):
+            opt.load_state_dict(opt_state)
