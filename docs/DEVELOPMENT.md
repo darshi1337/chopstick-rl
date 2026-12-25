@@ -211,12 +211,17 @@ ML-Agents trainer.
 
 This is a breaking change. Update all of these in one PR:
 
+- `contracts/environment.json` (the authoritative machine-readable contract)
 - `docs/ENVIRONMENT.md`
+- `python/chopstick_rl/environment/unity_bridge.py` (`OBSERVATION_SIZE`, `ACTION_SIZE`, `EXPECTED_OBSERVATION_VERSION`)
 - `python/chopstick_rl/environment/chopstick_env.py`
 - the C# observation/action builder under `unity/Chopstick/Assets/Scripts/`
 - the mock server in `python/chopstick_rl/environment/mock_unity.py`
 - the tests that assert the observation size and action mapping
 - `info["observation_version"]`
+
+Run `pytest python/tests/unit/test_environment_contract.py` to confirm Python,
+C#, and `contracts/environment.json` agree.
 
 ### Change physics or catch rules
 

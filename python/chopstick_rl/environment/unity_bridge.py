@@ -14,6 +14,7 @@ from typing import Any
 
 OBSERVATION_SIZE = 36
 ACTION_SIZE = 8
+EXPECTED_OBSERVATION_VERSION = 2
 
 
 @dataclass
@@ -141,9 +142,9 @@ class UnityBridge:
         if not isinstance(response["info"], dict):
             raise BridgeProtocolError("info must be an object")
         version = response["info"].get("observation_version")
-        if version != 2:
+        if version != EXPECTED_OBSERVATION_VERSION:
             raise BridgeProtocolError(
-                f"Unity observation_version={version}; expected 2. "
+                f"Unity observation_version={version}; expected {EXPECTED_OBSERVATION_VERSION}. "
                 "Pull the latest C# scripts and re-enter Play Mode."
             )
 

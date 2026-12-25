@@ -15,6 +15,8 @@ from pathlib import Path
 
 import yaml
 from chopstick_rl.environment.unity_bridge import (
+    EXPECTED_OBSERVATION_VERSION,
+    OBSERVATION_SIZE,
     BridgeConfig,
     BridgeProtocolError,
     BridgeTimeoutError,
@@ -61,7 +63,7 @@ def main() -> int:
             )
             version = response.get("info", {}).get("observation_version", "missing")
             print(f"  observation_version={version}")
-            if len(response["observation"]) != 36 or version != 2:
+            if len(response["observation"]) != OBSERVATION_SIZE or version != EXPECTED_OBSERVATION_VERSION:
                 print(
                     "WARNING: Unity is running an older bridge build; "
                     "pull and recompile the C# scripts."

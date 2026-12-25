@@ -12,6 +12,7 @@ import numpy as np
 from chopstick_rl.environment.mock_unity import MockUnityBridge
 from chopstick_rl.environment.unity_bridge import (
     ACTION_SIZE,
+    EXPECTED_OBSERVATION_VERSION,
     OBSERVATION_SIZE,
     BridgeConfig,
     UnityBridge,
@@ -20,7 +21,6 @@ from chopstick_rl.environment.unity_bridge import (
 DISCRETE_ACTIONS = 3**ACTION_SIZE
 OBSERVATION_SANITY_LOW = -100.0
 OBSERVATION_SANITY_HIGH = 100.0
-EXPECTED_OBSERVATION_VERSION = 2
 REQUIRED_INFO_NUMERIC_KEYS: tuple[str, ...] = (
     "position_error",
     "relative_velocity",
