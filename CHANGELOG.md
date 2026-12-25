@@ -15,6 +15,7 @@ All notable changes to CHOPSTICK are recorded here. The format follows
 - Shape descent and alignment, and widen catch tolerances ([392ce5c](https://github.com/darshi1337/chopstick-rl/commit/392ce5ccfe230e21767a38cecf5a101ce9da1e79))
 - Add scaled actions, warm-start checkpoint, and BC regularizer ([ac82c3f](https://github.com/darshi1337/chopstick-rl/commit/ac82c3feb0d7f696f63cad76f1e38d8196c77324))
 - Add distant buildings and coastal scenery ([b1e9fc5](https://github.com/darshi1337/chopstick-rl/commit/b1e9fc534fc5495fc6a70be228027fb012a258e4))
+- Add single-source environment contract and drift test (#13) ([d91d2d0](https://github.com/darshi1337/chopstick-rl/commit/d91d2d06f23b48e32cb02b4bef8e6aa62ad49754))
 
 ### Fixed
 
