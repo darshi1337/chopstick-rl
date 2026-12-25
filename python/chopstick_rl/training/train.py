@@ -16,6 +16,7 @@ import platform
 import subprocess
 import sys
 import time
+import warnings
 from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -36,9 +37,10 @@ from chopstick_rl.algorithms.pets import PETSAgent
 from chopstick_rl.algorithms.ppo import PPOAgent
 from chopstick_rl.algorithms.reinforce import REINFORCEAgent
 from chopstick_rl.algorithms.trpo import TRPOAgent
-from chopstick_rl.environment.chopstick_env import ChopstickEnv
+from chopstick_rl.environment.chopstick_env import EXPECTED_OBSERVATION_VERSION, ChopstickEnv
 from chopstick_rl.environment.mock_unity import MockUnityBridge
 from chopstick_rl.environment.unity_bridge import ACTION_SIZE
+from chopstick_rl.evaluation.metrics import EXPECTED_ACTION_VERSION, is_heldout_seed
 from chopstick_rl.training.config import load_config
 
 AGENTS: dict[str, type[BaseAgent]] = {
@@ -236,8 +238,13 @@ def evaluate_agent(
             {
                 "episode": index,
                 "algorithm": agent.name,
+                "mode": "eval",
+                "seed_role": "eval",
                 "seed": int(detail["seed"]),
+                "base_seed": int(seed),
                 "deterministic": bool(deterministic),
+                "observation_version": EXPECTED_OBSERVATION_VERSION,
+                "action_version": EXPECTED_ACTION_VERSION,
                 **detail,
             }
         )
@@ -326,6 +333,14 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 }
             )
         else:
+            train_seeds = [int(args.seed) + episode for episode in range(episodes)]
+            if any(is_heldout_seed(seed_val) for seed_val in train_seeds):
+                warnings.warn(
+                    "Training seeds overlap the default held-out evaluation seed block "
+                    "(100000..100049); choose a disjoint training seed.",
+                    UserWarning,
+                    stacklevel=2,
+                )
             writer = SummaryWriter(log_dir=str(log_dir))
             for episode in range(episodes):
                 episode_seed = int(args.seed) + episode
@@ -337,8 +352,12 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 row = {
                     "episode": episode,
                     "algorithm": args.algorithm,
+                    "mode": "train",
+                    "seed_role": "train",
                     "seed": episode_seed,
                     "base_seed": int(args.seed),
+                    "observation_version": EXPECTED_OBSERVATION_VERSION,
+                    "action_version": EXPECTED_ACTION_VERSION,
                     **stats,
                 }
                 rows.append(row)
@@ -391,10 +410,17 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         (output / "summary.json").write_text(
             json.dumps(_json_safe(summary), indent=2), encoding="utf-8"
         )
+        eval_seeds = [int(row["seed"]) for row in rows] if args.eval else []
         metadata = {
             "algorithm": args.algorithm,
             "mode": "eval" if args.eval else "train",
+            "seed_role": "eval" if args.eval else "train",
             "seed": int(args.seed),
+            "train_seed": None if args.eval else int(args.seed),
+            "eval_seeds": eval_seeds,
+            "heldout_eval": bool(
+                args.eval and eval_seeds and all(is_heldout_seed(s) for s in eval_seeds)
+            ),
             "episodes": episodes,
             "max_steps": max_steps,
             "checkpoint_every_episodes": checkpoint_every,
@@ -424,6 +450,9 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             "search_sim_steps": int(summary["search_sim_steps"]),
             "action_size": ACTION_SIZE,
             "observation_size": observation_dim,
+            "observation_version": EXPECTED_OBSERVATION_VERSION,
+            "action_version": EXPECTED_ACTION_VERSION,
+            "control_mode": str(config["environment"].get("control_mode", "continuous")),
             "command": getattr(args, "command", []),
         }
         (output / "run_metadata.json").write_text(
