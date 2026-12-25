@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import matplotlib
 
@@ -16,6 +17,7 @@ from chopstick_rl.evaluation.metrics import learning_curve_stats, success_by_ste
 _BAND_LABELS: dict[str, str] = {
     "std": "mean ± 1 std",
     "ci95": "mean ± 95% CI",
+    "bootstrap_ci95": "mean ± 95% bootstrap CI",
     "minmax": "mean, min–max",
 }
 
@@ -56,6 +58,17 @@ def _plot_seeded_curve(
             if band == "minmax":
                 low = group["min"].to_numpy(dtype=float)
                 high = group["max"].to_numpy(dtype=float)
+            elif band == "bootstrap_ci95":
+                low = np.where(
+                    np.isnan(group["ci95_low"].to_numpy(dtype=float)),
+                    mean,
+                    group["ci95_low"].to_numpy(dtype=float),
+                )
+                high = np.where(
+                    np.isnan(group["ci95_high"].to_numpy(dtype=float)),
+                    mean,
+                    group["ci95_high"].to_numpy(dtype=float),
+                )
             else:
                 half = np.nan_to_num(group[band].to_numpy(dtype=float), nan=0.0)
                 low = mean - half
@@ -134,18 +147,61 @@ def plot_catch_accuracy(episodes: pd.DataFrame, output: str | Path) -> Path:
     return _save(figure, Path(output) / "catch_accuracy.png")
 
 
-def plot_summary(summary: pd.DataFrame, output: str | Path) -> Path:
+def _summary_yerr(
+    summary: pd.DataFrame,
+    *,
+    mean_col: str,
+    std_col: str,
+    ci_col: str,
+    low_col: str,
+    high_col: str,
+    band: str,
+) -> Any:
+    if band == "bootstrap_ci95" and low_col in summary.columns and high_col in summary.columns:
+        means = summary[mean_col].to_numpy(dtype=float)
+        lows = np.where(
+            np.isnan(summary[low_col].to_numpy(dtype=float)),
+            means,
+            summary[low_col].to_numpy(dtype=float),
+        )
+        highs = np.where(
+            np.isnan(summary[high_col].to_numpy(dtype=float)),
+            means,
+            summary[high_col].to_numpy(dtype=float),
+        )
+        return np.vstack([np.maximum(0.0, means - lows), np.maximum(0.0, highs - means)])
+    if band == "ci95" and ci_col in summary.columns:
+        return summary[ci_col].fillna(0)
+    return summary[std_col].fillna(0) if std_col in summary.columns else None
+
+
+def plot_summary(
+    summary: pd.DataFrame,
+    output: str | Path,
+    *,
+    band: str = "std",
+) -> Path:
     """Mean reward and success rate with variability across seeds."""
     figure, (axis_a, axis_b) = plt.subplots(1, 2, figsize=(11, 4))
     if not summary.empty:
         algorithms = summary["algorithm"]
-        reward_err = (
-            summary["std_reward"].fillna(0) if "std_reward" in summary.columns else None
+        reward_err = _summary_yerr(
+            summary,
+            mean_col="mean_reward",
+            std_col="std_reward",
+            ci_col="ci95_reward",
+            low_col="reward_ci95_low",
+            high_col="reward_ci95_high",
+            band=band,
         )
-        success_err = (
-            summary["std_success_rate"].fillna(0)
-            if "std_success_rate" in summary.columns
-            else None
+        success_err = _summary_yerr(
+            summary,
+            mean_col="success_rate",
+            std_col="std_success_rate",
+            ci_col="ci95_success_rate",
+            low_col="success_rate_ci95_low",
+            high_col="success_rate_ci95_high",
+            band=band,
         )
         axis_a.bar(algorithms, summary["mean_reward"], yerr=reward_err)
         axis_b.bar(algorithms, summary["success_rate"], yerr=success_err)
