@@ -59,6 +59,29 @@ compatibility hook because human rendering belongs to the Unity window. Only an
 empty `options` mapping is currently accepted; unknown per-episode overrides fail
 loudly.
 
+### Deterministic reset and seed contract
+
+- **Unity (`ChopstickBridge.DoReset`):** Calls `UnityEngine.Random.InitState(seed)`
+  and `wind.SetSeed(seed)`, resets `episodeSteps = 0`, clears `terminalApplied`,
+  assigns `episodeId = requestEpisodeId`, and resets simulation, rewards, and
+  actions.
+- **Mock (`MockUnityBridge._apply_reset`):** Uses a fresh local
+  `np.random.default_rng(seed)` to perturb the initial booster position around
+  `[18.0, 500.0, 0.0]` (`normal(0, 0.1, 3)`), increments `episode_id`, resets
+  `step_index` and `steps` to `0`, clears `terminal_applied`, resets arm
+  mechanism state, and zeroes `episode_reward` and `terminal_reward`.
+- **Intentional differences:** The mock does not simulate a wind field (wind
+  channels `30-32` are `0.0`) and uses NumPy's PRNG rather than Unity's RNG, so
+  observations match *within the same implementation* for the same seed, not
+  numerically between mock and Unity.
+- **Episode and step counters:** Every `reset()` increments `episode_id` and
+  reports `step_index == 0`; the next `step()` reports `step_index == 1`.
+  Cross-machine bit-exact physics is not guaranteed across different CPUs,
+  compilers, or Unity versions; compare runs on the same platform and build.
+- **Verification:** `python/tests/integration/test_deterministic_reset.py`
+  exercises same-seed equality, different-seed inequality, fresh-vs-reused
+  environments, post-termination resets, and UDP bridge counter semantics.
+
 ## Observation space
 
 All values are normalized to roughly $[-1,1]$; scale constants live in a YAML
