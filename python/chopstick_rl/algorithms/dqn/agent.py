@@ -45,6 +45,7 @@ class DQNAgent(BaseAgent):
         settings.update(self.config)
         self.config = settings
         self.action_count = int(settings["discrete_actions"])
+        self.action_size = self.action_count
 
         self.q_network = nn.Sequential(
             self._build_mlp(
@@ -171,3 +172,12 @@ class DQNAgent(BaseAgent):
         self.q_network.load_state_dict(state["q_network"])
         self.target_network.load_state_dict(state["target_network"])
         self.epsilon = float(state.get("epsilon", self.epsilon))
+
+    def optimizers_state(self) -> dict[str, Any]:
+        """Return optimizer checkpoint state."""
+        return {"optimizer": self.optimizer.state_dict()}
+
+    def load_optimizers_state(self, state: dict[str, Any]) -> None:
+        """Restore optimizer checkpoint state."""
+        if "optimizer" in state:
+            self.optimizer.load_state_dict(state["optimizer"])

@@ -154,3 +154,17 @@ class REINFORCEAgent(BaseAgent):
         self.policy.load_state_dict(state["policy"])
         if self.baseline is not None and "baseline" in state:
             self.baseline.load_state_dict(state["baseline"])
+
+    def optimizers_state(self) -> dict[str, Any]:
+        """Return optimizer checkpoint state."""
+        state: dict[str, Any] = {"optimizer": self.optimizer.state_dict()}
+        if self.baseline_optimizer is not None:
+            state["baseline_optimizer"] = self.baseline_optimizer.state_dict()
+        return state
+
+    def load_optimizers_state(self, state: dict[str, Any]) -> None:
+        """Restore optimizer checkpoint state."""
+        if "optimizer" in state:
+            self.optimizer.load_state_dict(state["optimizer"])
+        if self.baseline_optimizer is not None and "baseline_optimizer" in state:
+            self.baseline_optimizer.load_state_dict(state["baseline_optimizer"])
