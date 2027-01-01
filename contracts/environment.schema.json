@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "observation_version",
+    "observation_size",
+    "action_size",
+    "discrete_levels",
+    "discrete_actions",
+    "observation_sanity_range",
+    "channels",
+    "actions",
+    "required_info_keys"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "observation_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "observation_size": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "action_size": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "discrete_levels": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "discrete_actions": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "observation_sanity_range": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "channels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "indices",
+          "name",
+          "normalization"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "indices": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "normalization": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "index",
+          "name",
+          "range"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "range": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "required_info_keys": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  }
+}
