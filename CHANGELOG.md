@@ -17,6 +17,7 @@ All notable changes to CHOPSTICK are recorded here. The format follows
 - Add distant buildings and coastal scenery ([b1e9fc5](https://github.com/darshi1337/chopstick-rl/commit/b1e9fc534fc5495fc6a70be228027fb012a258e4))
 - Add single-source environment contract and drift test (#13) ([d91d2d0](https://github.com/darshi1337/chopstick-rl/commit/d91d2d06f23b48e32cb02b4bef8e6aa62ad49754))
 - Add chopstick.spaces, chopstick.rewards, and chopstick.wrappers ([792a09f](https://github.com/darshi1337/chopstick-rl/commit/792a09fa87a8bf3bb5ed6c3d54fa4832b6fd23dc))
+- Add a reproducible hyperparameter sweep runner ([6e98161](https://github.com/darshi1337/chopstick-rl/commit/6e981619ac0a4b1afcf6857b83105d4837812efd))
 
 ### Fixed
 
@@ -34,6 +35,7 @@ All notable changes to CHOPSTICK are recorded here. The format follows
 - Handle missing XPU and relax checkpoint assertions ([7df2d12](https://github.com/darshi1337/chopstick-rl/commit/7df2d1231a67615dda2718f2817e1d29e50a118a))
 - Harden bridge reset and numeric validation ([b5de772](https://github.com/darshi1337/chopstick-rl/commit/b5de7723dee1f4652053baf5e251010a24903e83))
 - Reject boolean discrete actions and test the full grid ([97079e2](https://github.com/darshi1337/chopstick-rl/commit/97079e22d379336bb056824ffb9199c9cf27fcef))
+- Keep the sweep going when a run raises or hangs ([f66c225](https://github.com/darshi1337/chopstick-rl/commit/f66c225769b6c7244e6ceda3221c6483724fe53a))
 
 ### Security
 
