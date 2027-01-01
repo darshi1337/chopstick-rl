@@ -27,6 +27,7 @@ All notable changes to CHOPSTICK are recorded here. The format follows
 - Use repo-relative init_checkpoint path ([da7f963](https://github.com/darshi1337/chopstick-rl/commit/da7f9630b6f3d5e1cc427183041e332c4f90b31d))
 - Align environment contracts and Gymnasium behavior ([1ce5f61](https://github.com/darshi1337/chopstick-rl/commit/1ce5f61de386f1d0f03109c98fb0588144f40694))
 - Validate configs and verify wheel installs ([9006645](https://github.com/darshi1337/chopstick-rl/commit/9006645862854b82f6bdd71e2bc1e91f60e06f12))
+- Correct Unity test suite ([eeefa34](https://github.com/darshi1337/chopstick-rl/commit/eeefa340a6675fc1f84a2bda2cea5e5325b83772))
 
 ### Security
 
