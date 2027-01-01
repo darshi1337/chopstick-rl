@@ -16,6 +16,7 @@ All notable changes to CHOPSTICK are recorded here. The format follows
 - Add scaled actions, warm-start checkpoint, and BC regularizer ([ac82c3f](https://github.com/darshi1337/chopstick-rl/commit/ac82c3feb0d7f696f63cad76f1e38d8196c77324))
 - Add distant buildings and coastal scenery ([b1e9fc5](https://github.com/darshi1337/chopstick-rl/commit/b1e9fc534fc5495fc6a70be228027fb012a258e4))
 - Add single-source environment contract and drift test (#13) ([d91d2d0](https://github.com/darshi1337/chopstick-rl/commit/d91d2d06f23b48e32cb02b4bef8e6aa62ad49754))
+- Add chopstick.spaces, chopstick.rewards, and chopstick.wrappers ([792a09f](https://github.com/darshi1337/chopstick-rl/commit/792a09fa87a8bf3bb5ed6c3d54fa4832b6fd23dc))
 
 ### Fixed
 
@@ -29,6 +30,7 @@ All notable changes to CHOPSTICK are recorded here. The format follows
 - Validate configs and verify wheel installs ([9006645](https://github.com/darshi1337/chopstick-rl/commit/9006645862854b82f6bdd71e2bc1e91f60e06f12))
 - Harden Unity batchmode runner ([e09e6f3](https://github.com/darshi1337/chopstick-rl/commit/e09e6f38501ccf194bbcc4fb3982f423da1fa59f))
 - Correct Unity test suite ([eeefa34](https://github.com/darshi1337/chopstick-rl/commit/eeefa340a6675fc1f84a2bda2cea5e5325b83772))
+- Preserve wrapper action contracts ([95aacbb](https://github.com/darshi1337/chopstick-rl/commit/95aacbb5df5e97e0ac29e071275aa035906f355c))
 
 ### Security
 
