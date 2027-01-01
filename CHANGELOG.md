@@ -31,6 +31,7 @@ All notable changes to CHOPSTICK are recorded here. The format follows
 - Harden Unity batchmode runner ([e09e6f3](https://github.com/darshi1337/chopstick-rl/commit/e09e6f38501ccf194bbcc4fb3982f423da1fa59f))
 - Correct Unity test suite ([eeefa34](https://github.com/darshi1337/chopstick-rl/commit/eeefa340a6675fc1f84a2bda2cea5e5325b83772))
 - Preserve wrapper action contracts ([95aacbb](https://github.com/darshi1337/chopstick-rl/commit/95aacbb5df5e97e0ac29e071275aa035906f355c))
+- Harden bridge reset and numeric validation ([b5de772](https://github.com/darshi1337/chopstick-rl/commit/b5de7723dee1f4652053baf5e251010a24903e83))
 
 ### Security
 
