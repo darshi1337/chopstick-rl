@@ -1,0 +1,364 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/darshi1337/chopstick-rl/main/contracts/bridge_protocol.schema.json",
+  "title": "CHOPSTICK bridge protocol, version 1",
+  "description": "Messages between the Python client and the Unity bridge. One UDP datagram holds one UTF-8 JSON object. NaN and Infinity are not JSON and are never valid. See docs/BRIDGE_PROTOCOL.md.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/reset_request"
+    },
+    {
+      "$ref": "#/$defs/step_request"
+    },
+    {
+      "$ref": "#/$defs/response"
+    },
+    {
+      "$ref": "#/$defs/error_reply"
+    }
+  ],
+  "$defs": {
+    "int32": {
+      "type": "integer",
+      "minimum": -2147483648,
+      "maximum": 2147483647
+    },
+    "float32": {
+      "type": "number",
+      "minimum": -3.4028234663852886e+38,
+      "maximum": 3.4028234663852886e+38
+    },
+    "action": {
+      "type": "array",
+      "description": "Control channels in the order of environment.json.",
+      "prefixItems": [
+        {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "description": "main_throttle"
+        },
+        {
+          "type": "number",
+          "minimum": -1.0,
+          "maximum": 1.0,
+          "description": "gimbal_x"
+        },
+        {
+          "type": "number",
+          "minimum": -1.0,
+          "maximum": 1.0,
+          "description": "gimbal_z"
+        },
+        {
+          "type": "number",
+          "minimum": -1.0,
+          "maximum": 1.0,
+          "description": "rcs_pitch"
+        },
+        {
+          "type": "number",
+          "minimum": -1.0,
+          "maximum": 1.0,
+          "description": "rcs_yaw"
+        },
+        {
+          "type": "number",
+          "minimum": -1.0,
+          "maximum": 1.0,
+          "description": "rcs_roll"
+        },
+        {
+          "type": "number",
+          "minimum": -1.0,
+          "maximum": 1.0,
+          "description": "fin_pitch"
+        },
+        {
+          "type": "number",
+          "minimum": -1.0,
+          "maximum": 1.0,
+          "description": "fin_yaw"
+        }
+      ],
+      "items": false,
+      "minItems": 8
+    },
+    "observation": {
+      "type": "array",
+      "description": "Normalized channels in the order of environment.json.",
+      "items": {
+        "type": "number",
+        "minimum": -100.0,
+        "maximum": 100.0
+      },
+      "minItems": 36,
+      "maxItems": 36
+    },
+    "reset_request": {
+      "type": "object",
+      "description": "Starts an episode.",
+      "properties": {
+        "episode_id": {
+          "$ref": "#/$defs/int32",
+          "description": "Chosen by the client. A reset starts a new one.",
+          "minimum": 0
+        },
+        "step_index": {
+          "const": 0,
+          "description": "A reset always restarts the count."
+        },
+        "action": {
+          "$ref": "#/$defs/action"
+        },
+        "reset": {
+          "const": true
+        },
+        "seed": {
+          "$ref": "#/$defs/int32",
+          "description": "Seeds the episode."
+        },
+        "has_arm_command": {
+          "type": "boolean",
+          "description": "True when arm_closed holds a command. Absent means false."
+        },
+        "arm_closed": {
+          "type": "boolean",
+          "description": "Close or open the catch arms. Read only when has_arm_command is true."
+        }
+      },
+      "required": ["episode_id", "step_index", "action", "reset", "seed"],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "has_arm_command": {
+            "const": true
+          }
+        },
+        "required": ["has_arm_command"]
+      },
+      "then": {
+        "required": ["arm_closed"]
+      }
+    },
+    "step_request": {
+      "type": "object",
+      "description": "Advances the episode by one physics step.",
+      "properties": {
+        "episode_id": {
+          "$ref": "#/$defs/int32",
+          "description": "Chosen by the client. A reset starts a new one.",
+          "minimum": 0
+        },
+        "step_index": {
+          "$ref": "#/$defs/int32",
+          "description": "Steps already taken in this episode.",
+          "minimum": 0
+        },
+        "action": {
+          "$ref": "#/$defs/action"
+        },
+        "reset": {
+          "const": false
+        },
+        "seed": {
+          "$ref": "#/$defs/int32",
+          "description": "Ignored. The client sends 0."
+        },
+        "has_arm_command": {
+          "type": "boolean",
+          "description": "True when arm_closed holds a command. Absent means false."
+        },
+        "arm_closed": {
+          "type": "boolean",
+          "description": "Close or open the catch arms. Read only when has_arm_command is true."
+        }
+      },
+      "required": ["episode_id", "step_index", "action", "reset", "seed"],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "has_arm_command": {
+            "const": true
+          }
+        },
+        "required": ["has_arm_command"]
+      },
+      "then": {
+        "required": ["arm_closed"]
+      }
+    },
+    "info": {
+      "type": "object",
+      "properties": {
+        "catch_success": {
+          "type": "boolean",
+          "description": "The catch validator accepted the catch."
+        },
+        "position_error": {
+          "$ref": "#/$defs/float32",
+          "description": "Distance from the catch pins to the target, in metres.",
+          "minimum": 0
+        },
+        "relative_velocity": {
+          "$ref": "#/$defs/float32",
+          "description": "Speed in metres per second.",
+          "minimum": 0
+        },
+        "orientation_error": {
+          "$ref": "#/$defs/float32",
+          "description": "Tilt in degrees. Unity sends at most 180. The mock can send up to 360.",
+          "minimum": 0,
+          "maximum": 360
+        },
+        "fuel_used": {
+          "$ref": "#/$defs/float32",
+          "description": "Propellant used, in kilograms.",
+          "minimum": 0
+        },
+        "observation_version": {
+          "const": 2,
+          "description": "Meaning of the observation channels. See environment.json."
+        },
+        "termination_reason": {
+          "enum": ["", "catch_validated", "unsafe_tower_contact", "crash", "timeout"],
+          "description": "Empty while the episode runs."
+        },
+        "reward_progress": {
+          "$ref": "#/$defs/float32",
+          "description": "Distance to the target. Scaled reward for this step."
+        },
+        "reward_alignment": {
+          "$ref": "#/$defs/float32",
+          "description": "Horizontal alignment. Scaled reward for this step."
+        },
+        "reward_orientation": {
+          "$ref": "#/$defs/float32",
+          "description": "Tilt. Scaled reward for this step."
+        },
+        "reward_velocity": {
+          "$ref": "#/$defs/float32",
+          "description": "Speed. Scaled reward for this step."
+        },
+        "reward_angular": {
+          "$ref": "#/$defs/float32",
+          "description": "Angular velocity. Scaled reward for this step."
+        },
+        "reward_fuel": {
+          "$ref": "#/$defs/float32",
+          "description": "Fuel use. Scaled reward for this step."
+        },
+        "reward_time": {
+          "$ref": "#/$defs/float32",
+          "description": "Time. Scaled reward for this step."
+        },
+        "reward_descent": {
+          "$ref": "#/$defs/float32",
+          "description": "Descent rate. Scaled reward for this step."
+        },
+        "reward_lateral_velocity": {
+          "$ref": "#/$defs/float32",
+          "description": "Sideways speed. Scaled reward for this step."
+        },
+        "reward_action": {
+          "$ref": "#/$defs/float32",
+          "description": "Reserved. Both sides send 0. Scaled reward for this step."
+        },
+        "reward_terminal": {
+          "$ref": "#/$defs/float32",
+          "description": "End of the episode. Scaled reward for this step."
+        },
+        "episode_reward": {
+          "$ref": "#/$defs/float32",
+          "description": "Sum of the rewards since the reset."
+        }
+      },
+      "required": [
+        "observation_version",
+        "catch_success",
+        "termination_reason",
+        "position_error",
+        "relative_velocity",
+        "orientation_error",
+        "fuel_used",
+        "reward_progress",
+        "reward_alignment",
+        "reward_orientation",
+        "reward_velocity",
+        "reward_angular",
+        "reward_fuel",
+        "reward_time",
+        "reward_terminal",
+        "episode_reward"
+      ],
+      "additionalProperties": false
+    },
+    "response": {
+      "type": "object",
+      "description": "Answers a reset with step_index 0, and a step with the next step_index.",
+      "properties": {
+        "episode_id": {
+          "$ref": "#/$defs/int32",
+          "description": "Copied from the request.",
+          "minimum": 0
+        },
+        "step_index": {
+          "$ref": "#/$defs/int32",
+          "description": "Steps taken, including this one.",
+          "minimum": 0
+        },
+        "observation": {
+          "$ref": "#/$defs/observation"
+        },
+        "reward": {
+          "$ref": "#/$defs/float32",
+          "description": "Reward for this step. 0 after a reset."
+        },
+        "terminated": {
+          "type": "boolean",
+          "description": "The episode ended by a catch, a crash or unsafe contact."
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "The episode reached its step limit."
+        },
+        "info": {
+          "$ref": "#/$defs/info"
+        }
+      },
+      "required": [
+        "episode_id",
+        "step_index",
+        "observation",
+        "reward",
+        "terminated",
+        "truncated",
+        "info"
+      ],
+      "additionalProperties": false,
+      "not": {
+        "properties": {
+          "terminated": {
+            "const": true
+          },
+          "truncated": {
+            "const": true
+          }
+        },
+        "required": ["terminated", "truncated"]
+      }
+    },
+    "error_reply": {
+      "type": "object",
+      "description": "Refuses a request. Only the mock server sends it. Unity drops the request, so the client times out.",
+      "properties": {
+        "error": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": ["error"],
+      "additionalProperties": false
+    }
+  }
+}

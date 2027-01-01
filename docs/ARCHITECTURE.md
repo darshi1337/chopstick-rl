@@ -102,7 +102,8 @@ The bridge is intentionally **not** built on `mlagents-envs`:
 - A small owned protocol keeps the seven algorithms on exactly the same
   contract and avoids silently inheriting someone else's PPO implementation.
 
-Protocol (implemented in Phase 5):
+Protocol (implemented in Phase 5). [BRIDGE_PROTOCOL.md](BRIDGE_PROTOCOL.md) links the
+machine-readable schema and explains how to change it:
 
 - Transport: UDP on `127.0.0.1:55002` (configurable with
   `environment.unity_port` and per worker).
