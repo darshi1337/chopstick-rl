@@ -243,7 +243,7 @@ def test_documented_api_error_cases() -> None:
     try:
         with pytest.raises(RuntimeError, match="reset"):
             env.get_observation()
-        with pytest.raises(ValueError, match="unsupported reset options"):
+        with pytest.raises(ValueError, match="options.initial_altitude: unknown key"):
             env.reset(seed=0, options={"initial_altitude": 250.0})
 
         env.reset(seed=0)

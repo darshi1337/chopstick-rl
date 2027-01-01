@@ -55,8 +55,9 @@ class ChopstickEnv(gym.Env):
 and Unity. `info` contains diagnostics and the reward breakdown; it is required,
 not optional, because the comparison plots read from it. `get_observation()`
 returns a copy of the latest observation without stepping, and `render()` is a
-compatibility hook because human rendering belongs to the Unity window. Only an
-empty `options` mapping is currently accepted; unknown per-episode overrides fail
+compatibility hook because human rendering belongs to the Unity window.
+`reset(options=...)` takes the versioned per-episode overrides described in
+[API.md](API.md#resetseednone-optionsnone); unknown keys and invalid values fail
 loudly.
 
 ### Deterministic reset and seed contract

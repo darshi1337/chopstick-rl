@@ -111,6 +111,9 @@ Protocol (implemented in Phase 5):
 - Response: `{episode_id, step_index, observation, reward, terminated, truncated, info}`.
 - Observations are float arrays normalized by documented constants; `info` carries
   catch diagnostics and component rewards.
+- A reset with overrides adds `reset_options` to the request; Unity echoes
+  `reset_options_version` once applied, or replies `{error}` and keeps the
+  current episode. Python rejects a build that does not echo it.
 - Timeouts fail loudly, never silently producing a zero reward. Responses with a
   stale `observation_version`, mismatched `episode_id`/`step_index`, or a
   non-finite observation are rejected with an actionable error. Unity drops stale

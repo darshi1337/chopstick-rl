@@ -8,6 +8,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 using Chopstick.Catching;
 using Chopstick.Environment;
@@ -24,6 +25,8 @@ namespace Chopstick.Communication
         private struct Incoming
         {
             public BridgeRequest request;
+            // JsonUtility cannot express optional or unknown keys.
+            public JToken resetOptions;
             public IPEndPoint endpoint;
         }
 
@@ -116,7 +119,27 @@ namespace Chopstick.Communication
 
             if (incoming.request.reset)
             {
-                DoReset(incoming.request.episode_id, incoming.request.seed);
+                ResetOptions options = null;
+                if (incoming.resetOptions != null)
+                {
+                    try
+                    {
+                        options = ResetOptions.Parse(incoming.resetOptions);
+                        if (options.seed.HasValue && options.seed != incoming.request.seed)
+                        {
+                            throw new ArgumentException(
+                                "options.seed: conflicts with the request seed");
+                        }
+                    }
+                    catch (ArgumentException exception)
+                    {
+                        SendJson(
+                            JsonUtility.ToJson(new BridgeError { error = exception.Message }),
+                            incoming.endpoint);
+                        return;
+                    }
+                }
+                DoReset(incoming.request.episode_id, incoming.request.seed, options);
                 SendResponse(new BridgeResponse
                 {
                     episode_id = incoming.request.episode_id,
@@ -126,6 +149,7 @@ namespace Chopstick.Communication
                     terminated = false,
                     truncated = false,
                     info = BuildInfo(string.Empty),
+                    reset_options_version = options != null ? ResetOptions.Version : 0,
                 }, incoming.endpoint);
                 return;
             }
@@ -173,7 +197,12 @@ namespace Chopstick.Communication
 
         private void SendResponse(BridgeResponse response, IPEndPoint endpoint)
         {
-            byte[] bytes = Encoding.UTF8.GetBytes(JsonUtility.ToJson(response));
+            SendJson(JsonUtility.ToJson(response), endpoint);
+        }
+
+        private void SendJson(string json, IPEndPoint endpoint)
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes(json);
             sender.Send(bytes, bytes.Length, endpoint);
         }
 
@@ -191,7 +220,7 @@ namespace Chopstick.Communication
                 position_error = caught ? result.positionError : rewards.LastDistance,
                 relative_velocity = caught ? result.relativeVelocity : liveSpeed,
                 orientation_error = caught ? result.orientationErrorDegrees : liveTilt,
-                fuel_used = simulation.config.propellantMass - rocket.FuelRemaining,
+                fuel_used = rocket.InitialFuel - rocket.FuelRemaining,
                 observation_version = 2,
                 termination_reason = reason,
                 reward_progress = rewards.ProgressReward * rewards.Scale,
@@ -209,7 +238,7 @@ namespace Chopstick.Communication
             };
         }
 
-        private void DoReset(int requestEpisodeId, int seed)
+        private void DoReset(int requestEpisodeId, int seed, ResetOptions options)
         {
             episodeSteps = 0;
             terminalApplied = false;
@@ -219,7 +248,7 @@ namespace Chopstick.Communication
             {
                 wind.SetSeed(seed);
             }
-            simulation.ResetEpisode();
+            simulation.ResetEpisode(options);
             rewards.Reset();
             actions.Reset();
         }
@@ -232,8 +261,8 @@ namespace Chopstick.Communication
                 try
                 {
                     byte[] data = listener.Receive(ref remote);
-                    BridgeRequest request = JsonUtility.FromJson<BridgeRequest>(
-                        Encoding.UTF8.GetString(data));
+                    string json = Encoding.UTF8.GetString(data);
+                    BridgeRequest request = JsonUtility.FromJson<BridgeRequest>(json);
                     if (request == null || request.action == null || request.action.Length < 8)
                     {
                         continue;
@@ -241,6 +270,7 @@ namespace Chopstick.Communication
                     queue.Enqueue(new Incoming
                     {
                         request = request,
+                        resetOptions = request.reset ? JObject.Parse(json)["reset_options"] : null,
                         endpoint = new IPEndPoint(remote.Address, remote.Port)
                     });
                 }

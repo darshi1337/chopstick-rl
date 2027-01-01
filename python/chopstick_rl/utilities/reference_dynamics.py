@@ -123,6 +123,7 @@ def step(
     dt: float,
     time: float = 0.0,
     use_wind: bool = False,
+    wind_seed: int = 42,
 ) -> RocketState:
     """Advance one explicit-Euler physics step."""
     throttle = float(np.clip(control.throttle, 0.0, 1.0))
@@ -130,7 +131,7 @@ def step(
     fuel = max(0.0, state.fuel - fuel_flow(thrust, config) * dt)
     mass = config.dry_mass + fuel
 
-    wind = wind_at(time, config) if use_wind else np.zeros(3)
+    wind = wind_at(time, config, wind_seed) if use_wind else np.zeros(3)
     relative_velocity = state.velocity - wind
     density = atmospheric_density(state.position[1], config)
     drag = (
