@@ -162,3 +162,12 @@ class GRPOAgent(BaseAgent):
     def load_networks_state(self, state: dict[str, Any]) -> None:
         """Restore checkpoint state."""
         self.policy.load_state_dict(state["policy"])
+
+    def optimizers_state(self) -> dict[str, Any]:
+        """Return optimizer checkpoint state."""
+        return {"optimizer": self.optimizer.state_dict()}
+
+    def load_optimizers_state(self, state: dict[str, Any]) -> None:
+        """Restore optimizer checkpoint state."""
+        if "optimizer" in state:
+            self.optimizer.load_state_dict(state["optimizer"])

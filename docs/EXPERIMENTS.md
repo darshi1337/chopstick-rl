@@ -193,10 +193,20 @@ protocol, and [docs/RESULTS.md](RESULTS.md) for publication evidence levels.
 
 ## Evaluation mode
 
-Checkpoints store network weights and the real/model/search step counters, not
-the replay or rollout buffers. A resumed off-policy or model-based run refills
-its buffer; its warm-up gates use the restored step counter so a trained learned
-model is still used for planning.
+Checkpoints use a versioned schema (`format_version`, `library_version`,
+`algorithm`, `observation_size`, `action_size`, `config_hash`) and persist
+network weights, per-agent optimizer and scheduler states, Python/NumPy/PyTorch
+RNG states, and all counters (`total_steps`, `episodes`, `model_steps`,
+`search_steps`). Loading a checkpoint validates the format version, algorithm,
+observation/action dimensions, and algorithm `config_hash`, rejecting mismatches
+with an explicit error.
+
+Replay and rollout buffers are **not** persisted in checkpoints so saved files
+stay compact and independent of large in-memory transition stores. A resumed
+off-policy or model-based run refills its buffer from new interactions; its
+warm-up gates use the restored step counters so a trained learned model
+continues planning immediately, while off-policy gradient updates wait until
+the refilled buffer reaches `batch_size`.
 
 `--eval` loads `<output-dir>/checkpoints/latest.pt`, runs the configured number
 of episodes and never calls `run_episode()` or any optimizer. Greedy DQN, zero-
