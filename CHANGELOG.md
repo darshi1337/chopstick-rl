@@ -18,6 +18,7 @@ All notable changes to CHOPSTICK are recorded here. The format follows
 - Add single-source environment contract and drift test (#13) ([d91d2d0](https://github.com/darshi1337/chopstick-rl/commit/d91d2d06f23b48e32cb02b4bef8e6aa62ad49754))
 - Add chopstick.spaces, chopstick.rewards, and chopstick.wrappers ([792a09f](https://github.com/darshi1337/chopstick-rl/commit/792a09fa87a8bf3bb5ed6c3d54fa4832b6fd23dc))
 - Add a reproducible hyperparameter sweep runner ([6e98161](https://github.com/darshi1337/chopstick-rl/commit/6e981619ac0a4b1afcf6857b83105d4837812efd))
+- Add a machine-readable bridge protocol schema (#135) ([61096af](https://github.com/darshi1337/chopstick-rl/commit/61096af67b80c2dfc27e69c3b1f6255cdea38bfc))
 
 ### Fixed
 
