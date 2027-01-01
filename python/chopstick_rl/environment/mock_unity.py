@@ -10,10 +10,15 @@ from __future__ import annotations
 import json
 import socket
 import threading
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
 
+from chopstick_rl.environment.reset_options import (
+    RESET_OPTIONS_VERSION,
+    resolve_reset_options,
+)
 from chopstick_rl.environment.unity_bridge import (
     ACTION_SIZE,
     EXPECTED_OBSERVATION_VERSION,
@@ -29,6 +34,7 @@ from chopstick_rl.utilities.reference_dynamics import (
     Control,
     PhysicsConfig,
     RocketState,
+    wind_at,
 )
 from chopstick_rl.utilities.reference_dynamics import (
     step as dynamics_step,
@@ -36,10 +42,16 @@ from chopstick_rl.utilities.reference_dynamics import (
 
 DT = 0.01
 TARGET = np.array([18.0, 74.0, 0.0])
+# Unity RocketPhysicsConfig defaults used to scale wind options.
+MAX_WIND_SPEED = 12.0
+GUST_RATE = 0.08
 
 
 def _observation(
-    state: RocketState, arms_closed: bool | ArmState = False, control: Control | None = None
+    state: RocketState,
+    arms_closed: bool | ArmState = False,
+    control: Control | None = None,
+    wind: np.ndarray | None = None,
 ) -> list[float]:
     """Build the same 36-float vector as ObservationBuilder.cs."""
     position = state.position / 100.0
@@ -54,8 +66,10 @@ def _observation(
     else:
         arms = [0.0, 0.0, 1.0] if arms_closed else [1.0, -1.0, 0.0]
     control = control or Control()
+    wind = np.zeros(3) if wind is None else wind
+    air_velocity = state.velocity - wind
     density = 1.225 * float(np.exp(-max(0.0, state.position[1]) / 8500.0))
-    dynamic_pressure = 0.5 * density * float(np.dot(state.velocity, state.velocity))
+    dynamic_pressure = 0.5 * density * float(np.dot(air_velocity, air_velocity))
     return [float(value) for value in [
         *position,
         *velocity,
@@ -67,7 +81,7 @@ def _observation(
         *velocity,
         0.0, 0.0, 0.0, 1.0,
         *arms[:3],
-        0.0, 0.0, 0.0,
+        *(wind / MAX_WIND_SPEED),
         control.fin_pitch,
         control.fin_yaw,
         dynamic_pressure / 10000.0,
@@ -93,11 +107,25 @@ class MockUnityBridge:
         self.state = RocketState(position=np.array([18.0, 500.0, 0.0]))
         self._apply_reset(seed)  # brings episode_id to 0 before the first request
 
-    def reset(self, seed: int) -> dict[str, Any]:
+    def reset(self, seed: int, *, options: dict[str, Any] | None = None) -> dict[str, Any]:
         """Start a deterministic episode."""
-        return self.exchange(reset=True, seed=seed, action=[0.0] * ACTION_SIZE)
+        return self.exchange(
+            reset=True, seed=seed, action=[0.0] * ACTION_SIZE, reset_options=options
+        )
 
-    def _apply_reset(self, seed: int) -> None:
+    def _apply_reset(self, seed: int, options: dict[str, Any] | None = None) -> None:
+        # Resolve first so that a rejected reset leaves the episode untouched.
+        resolved = resolve_reset_options({} if options is None else options)
+        if options and options.get("seed", seed) != seed:
+            raise ValueError("options.seed: conflicts with the request seed")
+        initial = resolved["initial_state"]
+        wind = resolved["wind"]
+        self.wind_seed = seed
+        self.wind_enabled = bool(wind)
+        self.wind_config = replace(
+            self.physics, wind_speed_max=wind.get("max_speed", MAX_WIND_SPEED)
+        )
+        self.wind_time_scale = wind.get("gust_rate", GUST_RATE) / GUST_RATE
         self.episode_id += 1
         self.mechanism.reset()
         self.step_index = 0
@@ -106,13 +134,26 @@ class MockUnityBridge:
         self.episode_reward = 0.0
         self.terminal_reward = 0.0
         rng = np.random.default_rng(seed)
+        half_tilt = np.radians(initial.get("tilt_degrees", 0.0)) / 2.0
+        self.initial_fuel = initial.get("fuel_fraction", 1.0) * self.physics.propellant_mass
         self.state = RocketState(
-            position=np.array([18.0, 500.0, 0.0]) + rng.normal(0, 0.1, 3)
+            position=np.array(initial.get("position", [18.0, 500.0, 0.0]))
+            + rng.normal(0, 0.1, 3),
+            velocity=np.array(initial.get("velocity", [0.0, 0.0, 0.0])),
+            quaternion=np.array([0.0, 0.0, np.sin(half_tilt), np.cos(half_tilt)]),
+            fuel=self.initial_fuel,
         )
         self.previous_distance = float(
             np.linalg.norm(self.state.position + np.array([0.0, 66.0, 0.0]) - TARGET)
         )
         self.previous_fuel = self.state.fuel
+
+    def _wind(self) -> np.ndarray:
+        if not self.wind_enabled:
+            return np.zeros(3)
+        return wind_at(
+            self.steps * DT * self.wind_time_scale, self.wind_config, self.wind_seed
+        )
 
     def step(
         self, action: list[float], *, arm_closed: bool | None = None
@@ -127,16 +168,20 @@ class MockUnityBridge:
         seed: int,
         action: list[float],
         arm_closed: bool | None = None,
+        reset_options: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Same signature as UnityBridge.exchange."""
         control = Control()
         if reset:
-            self._apply_reset(seed)
+            self._apply_reset(seed, reset_options)
             pin = self.state.position + np.array([0.0, 66.0, 0.0])
-            return {
+            tilt = float(np.degrees(np.arccos(np.clip(self.state.quaternion[3], -1.0, 1.0))) * 2.0)
+            response = {
                 "episode_id": self.episode_id,
                 "step_index": 0,
-                "observation": _observation(self.state, self.mechanism.state(), control),
+                "observation": _observation(
+                    self.state, self.mechanism.state(), control, self._wind()
+                ),
                 "reward": 0.0,
                 "terminated": False,
                 "truncated": False,
@@ -145,7 +190,7 @@ class MockUnityBridge:
                     "catch_success": False,
                     "position_error": float(np.linalg.norm(pin - TARGET)),
                     "relative_velocity": float(np.linalg.norm(self.state.velocity)),
-                    "orientation_error": 0.0,
+                    "orientation_error": tilt,
                     "fuel_used": 0.0,
                     "termination_reason": "",
                     "reward_progress": 0.0,
@@ -162,11 +207,22 @@ class MockUnityBridge:
                     "episode_reward": 0.0,
                 },
             }
+            if reset_options:
+                response["reset_options_version"] = RESET_OPTIONS_VERSION
+            return response
 
         self.mechanism.set_closed(arm_closed)
         control = Control(*[float(value) for value in action])
         if not self.mechanism.caught:
-            self.state = dynamics_step(self.state, control, self.physics, DT, self.steps * DT)
+            self.state = dynamics_step(
+                self.state,
+                control,
+                self.wind_config,
+                DT,
+                self.steps * DT * self.wind_time_scale,
+                use_wind=self.wind_enabled,
+                wind_seed=self.wind_seed,
+            )
         self.steps += 1
         self.step_index += 1
 
@@ -266,7 +322,7 @@ class MockUnityBridge:
         return {
             "episode_id": self.episode_id,
             "step_index": self.step_index,
-            "observation": _observation(self.state, arm_state, control),
+            "observation": _observation(self.state, arm_state, control, self._wind()),
             "reward": float(step_reward),
             "terminated": bool(terminated),
             "truncated": bool(truncated),
@@ -276,7 +332,7 @@ class MockUnityBridge:
                 "position_error": distance,
                 "relative_velocity": measurement.relative_velocity,
                 "orientation_error": tilt,
-                "fuel_used": 350_000.0 - self.state.fuel,
+                "fuel_used": self.initial_fuel - self.state.fuel,
                 "termination_reason": reason if terminated or truncated else "",
                 "reward_progress": float(progress * scale),
                 "reward_alignment": float(horizontal * scale),
@@ -331,6 +387,7 @@ class MockUnityServer:
                     seed=int(request["seed"]),
                     action=[float(value) for value in request["action"]],
                     arm_closed=arm_closed,
+                    reset_options=request.get("reset_options"),
                 )
             except (KeyError, ValueError, TypeError) as exc:
                 response = {"error": str(exc)}

@@ -150,23 +150,34 @@ namespace Chopstick.Environment
             controlSource = source != null ? source : manual;
         }
 
-        public void ResetEpisode()
+        public void ResetEpisode(ResetOptions options = null)
         {
             if (validator != null)
             {
                 validator.ResetCatch();
             }
+            if (wind != null)
+            {
+                wind.ResetTime();
+                wind.SetOverrides(options?.windMaxSpeed, options?.windGustRate);
+            }
             if (rocket != null)
             {
-                rocket.ResetTo(config.initialPosition, config.InitialRotation);
+                Quaternion rotation = config.InitialRotation;
+                if (options != null && options.tiltDegrees.HasValue)
+                {
+                    rotation = Quaternion.AngleAxis(
+                        options.tiltDegrees.Value, config.initialTiltAxis.normalized);
+                }
+                rocket.ResetTo(
+                    options?.position ?? config.initialPosition,
+                    rotation,
+                    options?.velocity ?? Vector3.zero,
+                    options?.fuelFraction ?? 1f);
             }
             if (exhaust != null)
             {
                 exhaust.ResetFlame();
-            }
-            if (wind != null)
-            {
-                wind.ResetTime();
             }
             if (manual != null)
             {

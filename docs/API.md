@@ -137,10 +137,54 @@ class ChopstickEnv:
 Returns `(observation, info)`. The optional `seed` is forwarded to Unity's
 disturbance RNG and makes initial conditions reproducible.
 
-`options` is part of the Gymnasium signature. No per-episode overrides are
-implemented yet, so only an empty mapping is accepted. Unknown keys raise
-`ValueError` instead of being silently ignored. Difficulty levels, initial
-altitudes and wind overrides are later-phase work.
+`options` overrides the scenario for one episode. Omitting it, or passing `{}`,
+keeps the default behaviour. A non-empty mapping needs `"version": 1`; every
+other key is optional:
+
+```python
+import chopstick
+
+env = chopstick.make("SuperHeavyCatch-v0", use_unity=False)
+try:
+    observation, info = env.reset(
+        seed=42,
+        options={
+            "version": 1,
+            "preset": "hard",
+            "initial_state": {"fuel_fraction": 0.5},
+            "wind": {"max_speed": 6.0},
+        },
+    )
+finally:
+    env.close()
+```
+
+| Key | Value |
+|---|---|
+| `version` | `1` |
+| `seed` | Integer in `[0, 2147483647]`; must match `seed=` if both are given. |
+| `preset` | `easy`, `nominal` or `hard`. Explicit fields below override it. |
+| `initial_state.position` | `[x, y, z]` in metres; `x`, `z` in `[-500, 500]`, `y` in `[10, 2000]`. |
+| `initial_state.velocity` | `[x, y, z]` in m/s, each in `[-150, 150]`. |
+| `initial_state.tilt_degrees` | `[0, 45]`, about the configured tilt axis (world Z). |
+| `initial_state.fuel_fraction` | `[0, 1]` of the full propellant load. |
+| `wind.max_speed` | `[0, 50]` m/s. Observations 30-32 are still divided by 12 m/s. |
+| `wind.gust_rate` | `[0, 1]`; the default is `0.08`. |
+
+| Preset | Position | Tilt | Wind `max_speed` |
+|---|---|---|---|
+| `easy` | `[18, 300, 0]` | 0 | 0 |
+| `nominal` | backend default | backend default | backend default |
+| `hard` | `[30, 600, 10]` | 8 | 18 |
+
+The presets are starting points and have not been calibrated against agent
+success rates. The mock has no tilt and no wind by default, while Unity starts
+with a 4 degree tilt and 12 m/s wind. The mock applies wind only when `wind`
+settings are present, with its own gust model, and still adds its seeded 0.1 m
+position noise to a requested position.
+
+An unknown key or invalid value raises `ValueError` that starts with the field
+path, for example `options.wind.max_speed: expected a number in [0, 50]`.
 
 ### `step(action, arm_closed=None)`
 
@@ -385,7 +429,6 @@ collision detail. Never present mock numbers as benchmark results.
 ## Known limitations
 
 - No RGB frames or Python camera feed; rendering is owned by the Unity window.
-- No per-episode difficulty/initial-condition options yet.
 - Observation layout is fixed; configurable observation functions are later work.
 - The mock backend does not reproduce every Unity collision detail.
 - Published multi-seed Unity benchmark results are tracked separately in

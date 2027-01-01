@@ -4,6 +4,12 @@
 namespace Chopstick.Communication
 {
     [System.Serializable]
+    public class BridgeError
+    {
+        public string error;
+    }
+
+    [System.Serializable]
     public class BridgeRequest
     {
         public int episode_id;
@@ -49,5 +55,6 @@ namespace Chopstick.Communication
         public bool terminated;
         public bool truncated;
         public BridgeInfo info;
+        public int reset_options_version;
     }
 }

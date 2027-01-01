@@ -37,6 +37,7 @@ namespace Chopstick.Physics
         private float finYawDegrees;
 
         public float FuelRemaining { get { return fuel; } }
+        public float InitialFuel { get; private set; }
         public bool ManualStepping { get; set; }
         public float FuelFraction
         {
@@ -65,6 +66,7 @@ namespace Chopstick.Physics
             config = physicsConfig;
             wind = windField;
             fuel = config.propellantMass;
+            InitialFuel = fuel;
             body = GetComponent<Rigidbody>();
             body.useGravity = false; // gravity is applied explicitly from config
             body.linearDamping = 0f;
@@ -80,14 +82,17 @@ namespace Chopstick.Physics
             command = control;
         }
 
-        public void ResetTo(Vector3 position, Quaternion rotation)
+        public void ResetTo(
+            Vector3 position, Quaternion rotation,
+            Vector3 velocity = default, float fuelFraction = 1f)
         {
             if (config == null)
             {
                 return;
             }
 
-            fuel = config.propellantMass;
+            fuel = config.propellantMass * fuelFraction;
+            InitialFuel = fuel;
             actualThrottle = 0f;
             gimbalXDegrees = 0f;
             gimbalZDegrees = 0f;
@@ -100,13 +105,18 @@ namespace Chopstick.Physics
             command = RocketControl.Zero;
             LastThrustForce = Vector3.zero;
             CurrentWind = Vector3.zero;
-            body.mass = config.InitialTotalMass;
+            body.mass = config.dryMass + fuel;
             body.inertiaTensor = config.inertiaTensor;
             body.position = position;
             body.rotation = rotation;
-            body.linearVelocity = Vector3.zero;
+            body.linearVelocity = velocity;
             body.angularVelocity = Vector3.zero;
             transform.SetPositionAndRotation(position, rotation);
+            // Otherwise the reset observation repeats the last episode's value.
+            CurrentWind = wind != null ? wind.Sample(wind.SimulationTime) : Vector3.zero;
+            AirDensity = config.seaLevelDensity * Mathf.Exp(-Altitude / config.densityScaleHeight);
+            DynamicPressure = velocity == Vector3.zero
+                ? 0f : 0.5f * AirDensity * (velocity - CurrentWind).sqrMagnitude;
         }
 
         private void Awake()

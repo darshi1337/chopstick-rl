@@ -10,6 +10,7 @@ import gymnasium as gym
 import numpy as np
 
 from chopstick_rl.environment.mock_unity import MockUnityBridge
+from chopstick_rl.environment.reset_options import TOP_LEVEL_KEYS, resolve_reset_options
 from chopstick_rl.environment.unity_bridge import (
     ACTION_SIZE,
     EXPECTED_OBSERVATION_VERSION,
@@ -117,7 +118,7 @@ class ChopstickEnv(gym.Env):
         "render_modes": ["human"],
         "render_fps": 100,
     }
-    supported_reset_options: ClassVar[tuple[str, ...]] = ()
+    supported_reset_options: ClassVar[tuple[str, ...]] = TOP_LEVEL_KEYS
 
     def __init__(
         self,
@@ -179,22 +180,24 @@ class ChopstickEnv(gym.Env):
     ) -> tuple[np.ndarray, dict[str, Any]]:
         """Start a new episode with a reproducible seed.
 
-        ``options`` is part of the Gymnasium contract.  No per-episode overrides
-        are implemented yet, so only an empty mapping is accepted; unknown keys
-        fail loudly rather than being silently ignored.
+        ``options`` holds per-episode overrides (see docs/API.md).  Invalid keys
+        or values raise ``ValueError`` before anything is sent to the bridge.
         """
         if options is not None and not isinstance(options, dict):
             raise TypeError("options must be a mapping or None")
-        options = options or {}
-        unknown = sorted(set(options) - set(self.supported_reset_options))
-        if unknown:
-            raise ValueError(
-                f"unsupported reset options: {unknown}; "
-                "this environment currently accepts no per-episode overrides"
-            )
+        resolve_reset_options(options or {})
+        if options and "seed" in options:
+            if seed is not None and seed != options["seed"]:
+                raise ValueError("options.seed: conflicts with the seed argument")
+            seed = options["seed"]
         super().reset(seed=seed)
         chosen_seed = seed if seed is not None else int(self.np_random.integers(0, 2**31 - 1))
-        response = self.bridge.reset(chosen_seed)
+        # Bridges without option support keep working for default resets.
+        response = (
+            self.bridge.reset(chosen_seed, options=options)
+            if options
+            else self.bridge.reset(chosen_seed)
+        )
         observation, _, _, _, info = self._validate(response, require_step_fields=False)
         self._last_observation = observation.copy()
         return observation, info

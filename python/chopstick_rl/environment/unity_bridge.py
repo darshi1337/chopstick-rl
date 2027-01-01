@@ -12,6 +12,8 @@ import socket
 from dataclasses import dataclass
 from typing import Any
 
+from chopstick_rl.environment.reset_options import RESET_OPTIONS_VERSION
+
 OBSERVATION_SIZE = 36
 ACTION_SIZE = 8
 EXPECTED_OBSERVATION_VERSION = 2
@@ -46,11 +48,13 @@ class UnityBridge:
         self.episode_id = 0
         self.step_index = 0
 
-    def reset(self, seed: int) -> dict[str, Any]:
+    def reset(self, seed: int, *, options: dict[str, Any] | None = None) -> dict[str, Any]:
         """Reset the Unity episode and return the first observation."""
         self.episode_id += 1
         self.step_index = 0
-        return self.exchange(reset=True, seed=seed, action=[0.0] * ACTION_SIZE)
+        return self.exchange(
+            reset=True, seed=seed, action=[0.0] * ACTION_SIZE, reset_options=options
+        )
 
     def step(
         self, action: list[float], *, arm_closed: bool | None = None
@@ -73,6 +77,7 @@ class UnityBridge:
         seed: int,
         action: list[float],
         arm_closed: bool | None = None,
+        reset_options: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Serialize a request, wait for a validated response."""
         if len(action) != ACTION_SIZE:
@@ -89,6 +94,8 @@ class UnityBridge:
         if arm_closed is not None:
             payload["has_arm_command"] = True
             payload["arm_closed"] = arm_closed
+        if reset_options:
+            payload["reset_options"] = reset_options
         data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
         try:
             self.socket.sendto(data, self.remote)
@@ -103,11 +110,19 @@ class UnityBridge:
             response = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise BridgeProtocolError("Unity response is not valid JSON") from exc
+        if isinstance(response, dict) and "error" in response:
+            raise BridgeProtocolError(f"Unity rejected the request: {response['error']}")
         self._validate(
             response,
             expected_episode_id=self.episode_id,
             expected_step_index=self._expected_step(reset=reset),
         )
+        # An older Unity build ignores unknown request fields, so require an echo.
+        if reset_options and response.get("reset_options_version") != RESET_OPTIONS_VERSION:
+            raise BridgeProtocolError(
+                "Unity did not apply reset options. "
+                "Pull the latest C# scripts and re-enter Play Mode."
+            )
         return response
 
     @staticmethod

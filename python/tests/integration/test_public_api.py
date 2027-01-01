@@ -147,7 +147,7 @@ def test_unknown_reset_options_fail_loudly() -> None:
     """Reserved options are rejected instead of being silently ignored."""
     env = chopstick.make(ENV_ID, use_unity=False)
     try:
-        with pytest.raises(ValueError, match="unsupported reset options"):
+        with pytest.raises(ValueError, match="options.initial_altitude: unknown key"):
             env.reset(seed=1, options={"initial_altitude": 250.0})
     finally:
         env.close()
