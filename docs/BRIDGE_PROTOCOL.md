@@ -7,7 +7,7 @@ checked without reading the Python or C# code:
 - [`contracts/bridge_protocol.schema.json`](../contracts/bridge_protocol.schema.json)
   has the fields, types, required keys and bounds.
 - [`contracts/bridge_protocol.examples.json`](../contracts/bridge_protocol.examples.json)
-  has valid payloads, and malformed ones that the schema refuses.
+  has valid payloads, and malformed ones that the schema or the code refuses.
 - [`contracts/environment.json`](../contracts/environment.json) explains what each
   observation and action channel means.
 
@@ -23,7 +23,7 @@ checked without reading the Python or C# code:
 Validate against one definition, such as `#/$defs/response`, when you know which
 message to expect. The root of the schema accepts any of the four.
 
-## Where the code is less strict
+## Where the schema and the code differ
 
 The schema describes what a correct sender writes. The receivers let some other
 messages through, and the malformed examples mark them with
@@ -36,6 +36,12 @@ messages through, and the malformed examples mark them with
 - `UnityBridge` and the environment do not check the bounds of `info` values, the
   list of termination reasons, or that `terminated` and `truncated` are never both
   true.
+
+The Python receivers are stricter in one way. Write whole numbers without a
+fraction or exponent: `1`, not `1.0`. JSON Schema treats both as integers, so a
+message with `1.0` validates, but `UnityBridge` and the mock server refuse it. This
+applies to `episode_id`, `step_index`, `seed` and `observation_version`. The malformed
+examples mark these cases with `"schema_rejects": false`.
 
 Unity never sends `error_reply`. It drops a malformed or stale request, and the
 client raises `BridgeTimeoutError`. Python's `json` module accepts `NaN` and

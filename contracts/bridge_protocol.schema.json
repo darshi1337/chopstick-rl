@@ -20,6 +20,7 @@
   "$defs": {
     "int32": {
       "type": "integer",
+      "description": "Write it without a fraction or exponent: 1, not 1.0. A JSON Schema cannot tell them apart, but the Python receivers refuse 1.0.",
       "minimum": -2147483648,
       "maximum": 2147483647
     },

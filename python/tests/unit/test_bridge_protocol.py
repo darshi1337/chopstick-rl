@@ -134,9 +134,26 @@ def test_valid_examples(name: str) -> None:
 @pytest.mark.parametrize("case", EXAMPLES["malformed"], ids=lambda case: case["name"])
 def test_malformed_examples(case: dict[str, Any]) -> None:
     payload = _malformed(case)
-    assert not _is_valid(case["message"], payload)
-    assert not Draft202012Validator(SCHEMA).is_valid(payload)
+    schema_accepts = not case.get("schema_rejects", True)
+    assert _is_valid(case["message"], payload) is schema_accepts
+    assert Draft202012Validator(SCHEMA).is_valid(payload) is schema_accepts
     assert _runtime_rejects(case["message"], payload) is case["runtime_rejects"]
+
+
+def test_every_integer_field_has_a_case_written_as_a_float() -> None:
+    """JSON Schema accepts 1.0 as an integer, but the Python receivers refuse it."""
+    expected = {
+        (message, name)
+        for message in ("reset_request", "step_request", "response", "info")
+        for name, node in DEFS[message]["properties"].items()
+        if _schema_kind(node) == "int"
+    }
+    covered = {
+        ("info" if case["path"][0] == "info" else case["message"], case["path"][-1])
+        for case in EXAMPLES["malformed"]
+        if not case.get("schema_rejects", True)
+    }
+    assert covered == expected
 
 
 @pytest.mark.parametrize("message", ["reset_request", "step_request", "response", "info"])

@@ -1,5 +1,5 @@
 {
-  "description": "Payloads for bridge_protocol.schema.json. Each malformed case changes one field of a valid payload. runtime_rejects says whether the Python client or the mock server refuses it too. The Unity payloads are written by hand in the shape of BridgeProtocol.cs. They were not recorded from the editor.",
+  "description": "Payloads for bridge_protocol.schema.json. Each malformed case changes one field of a valid payload. runtime_rejects says whether the Python client or the mock server refuses it. schema_rejects is false where only the code refuses it: a whole number written as 1.0 is a valid integer in JSON Schema. The Unity payloads are written by hand in the shape of BridgeProtocol.cs. They were not recorded from the editor.",
   "valid": [
     {
       "name": "python reset",
@@ -516,6 +516,87 @@
       "path": ["error"],
       "value": 7,
       "runtime_rejects": true
+    },
+    {
+      "name": "reset_request with episode_id as 1.0",
+      "message": "reset_request",
+      "base": "python reset",
+      "path": ["episode_id"],
+      "value": 1.0,
+      "runtime_rejects": true,
+      "schema_rejects": false
+    },
+    {
+      "name": "reset_request with step_index as 0.0",
+      "message": "reset_request",
+      "base": "python reset",
+      "path": ["step_index"],
+      "value": 0.0,
+      "runtime_rejects": true,
+      "schema_rejects": false
+    },
+    {
+      "name": "reset_request with seed as 42.0",
+      "message": "reset_request",
+      "base": "python reset",
+      "path": ["seed"],
+      "value": 42.0,
+      "runtime_rejects": true,
+      "schema_rejects": false
+    },
+    {
+      "name": "step_request with episode_id as 1.0",
+      "message": "step_request",
+      "base": "python step",
+      "path": ["episode_id"],
+      "value": 1.0,
+      "runtime_rejects": true,
+      "schema_rejects": false
+    },
+    {
+      "name": "step_request with step_index as 3.0",
+      "message": "step_request",
+      "base": "python step",
+      "path": ["step_index"],
+      "value": 3.0,
+      "runtime_rejects": true,
+      "schema_rejects": false
+    },
+    {
+      "name": "step_request with seed as 0.0",
+      "message": "step_request",
+      "base": "python step",
+      "path": ["seed"],
+      "value": 0.0,
+      "runtime_rejects": true,
+      "schema_rejects": false
+    },
+    {
+      "name": "response with episode_id as 1.0",
+      "message": "response",
+      "base": "unity reset response",
+      "path": ["episode_id"],
+      "value": 1.0,
+      "runtime_rejects": true,
+      "schema_rejects": false
+    },
+    {
+      "name": "response with step_index as 0.0",
+      "message": "response",
+      "base": "unity reset response",
+      "path": ["step_index"],
+      "value": 0.0,
+      "runtime_rejects": true,
+      "schema_rejects": false
+    },
+    {
+      "name": "response with info.observation_version as 2.0",
+      "message": "response",
+      "base": "unity reset response",
+      "path": ["info", "observation_version"],
+      "value": 2.0,
+      "runtime_rejects": true,
+      "schema_rejects": false
     }
   ]
 }
