@@ -1,5 +1,31 @@
 # Troubleshooting
 
+## CI waiting for approval on a fork
+
+A fork PR can show `action_required` before a job has run. Open **Checks** on
+the PR and follow **Details** to the run in **Actions**. Compare the commit
+and run attempt with the latest change on your PR. If GitHub says a workflow
+needs approval, leave a link to that run for a maintainer. Pushing an empty
+commit will not grant permission.
+
+A maintainer with write access can open **Files changed** and review the
+workflow and any scripts it runs. If the change is safe to run, return to
+**Conversation**, find the waiting workflows and select **Approve workflows
+to run**. Follow progress in **Actions**. This approves execution only. The
+PR still needs review and passing required checks.
+
+| What you see | What to do |
+| --- | --- |
+| An older run failed but the latest attempt passed | Check the required rows in the PR merge box for the current revision. Leave the old run alone. |
+| A job ran and failed on the current revision | Read the first failing step. Fix a repeatable failure. For a transient runner problem, a maintainer can choose **Re-run failed jobs** on that run. |
+| A required check is missing or still expected | Compare its name with the workflow jobs and check the event and path filters. Ask a maintainer to check the branch rules if no matching job started. |
+
+A rerun repeats a previous attempt on the same revision. It cannot approve a
+waiting fork workflow. Share the PR link, run link and failing step name.
+Keep tokens and private logs out of the thread.
+
+[GitHub's fork approval guide](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)
+
 ## Python environment
 
 ### `uv sync` reports the wrong Python version
