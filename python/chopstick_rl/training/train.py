@@ -38,6 +38,7 @@ from chopstick_rl.algorithms.trpo import TRPOAgent
 from chopstick_rl.environment.chopstick_env import ChopstickEnv
 from chopstick_rl.environment.mock_unity import MockUnityBridge
 from chopstick_rl.environment.unity_bridge import ACTION_SIZE
+from chopstick_rl.evaluation.verify_run import write_manifest
 from chopstick_rl.training.config import load_config
 from chopstick_rl.utilities.artifacts import (
     UnsafeArtifactPathError,
@@ -463,10 +464,10 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             "observation_size": observation_dim,
             "command": getattr(args, "command", []),
         }
-        with atomic_write(output / "run_metadata.json") as temporary:
-            temporary.write_text(
-                json.dumps(_json_safe(metadata), indent=2), encoding="utf-8"
-            )
+        (output / "run_metadata.json").write_text(
+            json.dumps(_json_safe(metadata), indent=2), encoding="utf-8"
+        )
+        write_manifest(output)
         return summary
     finally:
         if writer is not None:

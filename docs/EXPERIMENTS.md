@@ -141,6 +141,7 @@ contains the fully resolved values together with provenance:
 experiments/results/<algorithm>_seed<N>/
 ├── config.yaml              # fully resolved configuration
 ├── run_metadata.json        # versions, seed, device, git revision, config hash, timing
+├── manifest.json            # SHA-256 hashes, code revision, environment
 ├── checkpoints/latest.pt
 ├── tensorboard/
 ├── episodes.csv
@@ -292,3 +293,24 @@ Unity-editor round-trip in step 1 and any published Unity training results
 require the Unity machine and the evidence procedure in
 [BENCHMARK_PROTOCOL.md](BENCHMARK_PROTOCOL.md); see
 [Project status](../README.md#project-status).
+
+## Run manifests and verification
+
+Each completed run writes `manifest.json` with SHA-256 hashes of `config.yaml`,
+`episodes.csv`, `summary.json`, `run_metadata.json` and the checkpoints, plus the
+git revision and environment description. Check a run with:
+
+```bash
+python -m chopstick_rl.evaluation.verify_run ../experiments/results/ppo_seed1
+```
+
+It reports missing or modified files and a `summary.json` that disagrees with
+`episodes.csv` (episode count, step counters, mean reward and success rate).
+
+The comparison CLI verifies every run and refuses unverified ones, including runs
+made before manifests existed. Pass `--allow-unverified` to include them. It
+writes `registry.json`, which maps each `run_id` in `comparison_episodes.csv` to
+its manifest hash, code revision and checkpoint hash.
+
+A manifest detects accidental changes. It is not a signature: anyone who can edit
+a run can also regenerate its manifest.

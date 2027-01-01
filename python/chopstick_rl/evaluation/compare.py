@@ -18,7 +18,12 @@ import pandas as pd
 from chopstick_rl.environment.chopstick_env import ChopstickEnv
 from chopstick_rl.evaluation.baselines import PIDBaseline
 from chopstick_rl.evaluation.metrics import load_episodes, summarize
-from chopstick_rl.utilities.artifacts import atomic_write, check_artifact_paths
+from chopstick_rl.evaluation.verify_run import (
+    CHECKPOINT,
+    MANIFEST_NAME,
+    file_sha256,
+    verify_run,
+)
 from chopstick_rl.visualization.plots import (
     plot_catch_accuracy,
     plot_reward_curves,
@@ -62,6 +67,23 @@ def run_pid_baseline(
         env.close()
 
 
+def _registry_entry(run: Path, problems: list[str]) -> dict[str, Any]:
+    """Link a run's plotted rows to its code revision and checkpoint."""
+    csv_path = run if run.is_file() else run / "episodes.csv"
+    entry: dict[str, Any] = {
+        "run": str(run),
+        "run_id": str(csv_path),
+        "verified": not problems,
+        "problems": problems,
+    }
+    if not problems:
+        manifest = json.loads((run / MANIFEST_NAME).read_text(encoding="utf-8"))
+        entry["manifest_sha256"] = file_sha256(run / MANIFEST_NAME)
+        entry["code"] = manifest["code"]
+        entry["checkpoint_sha256"] = manifest["files"][CHECKPOINT]
+    return entry
+
+
 def compare_runs(
     run_paths: list[str | Path],
     output_dir: str | Path,
@@ -69,11 +91,24 @@ def compare_runs(
     pid_rows: list[dict[str, Any]] | None = None,
     window: int = 10,
     curve_band: str = "std",
+    allow_unverified: bool = False,
 ) -> dict[str, Any]:
     """Load runs, aggregate statistics and write every comparison artifact."""
     runs = [Path(path).resolve() for path in run_paths]
-    output = check_artifact_paths(output_dir, files=COMPARISON_FILES)
+    checks = {run: verify_run(run) for run in runs}
+    failures = [f"{run}: {'; '.join(found)}" for run, found in checks.items() if found]
+    if failures and not allow_unverified:
+        raise ValueError(
+            "unverified runs (use --allow-unverified to include them):\n"
+            + "\n".join(failures)
+        )
+    output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
+    registry_path = output / "registry.json"
+    registry_path.write_text(
+        json.dumps([_registry_entry(run, checks[run]) for run in runs], indent=2),
+        encoding="utf-8",
+    )
 
     episodes = load_episodes(runs)
     if pid_rows:
@@ -121,6 +156,7 @@ def compare_runs(
         "episodes": episodes_path,
         "summary": summary_path,
         "report": report_path,
+        "registry": registry_path,
         "plots": plot_paths,
         "data": summary,
     }
@@ -137,6 +173,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--output-dir", default="experiments/results/comparison"
+    )
+    parser.add_argument(
+        "--allow-unverified",
+        action="store_true",
+        help="compare runs whose manifest is missing or does not match",
     )
     parser.add_argument("--window", type=int, default=10)
     parser.add_argument(
@@ -182,6 +223,7 @@ def main(argv: list[str] | None = None) -> int:
         pid_rows=pid_rows,
         window=args.window,
         curve_band=args.curve_band,
+        allow_unverified=args.allow_unverified,
     )
     print(result["data"].to_string(index=False))
     print(f"\nWrote comparison to {Path(args.output_dir).resolve()}")
