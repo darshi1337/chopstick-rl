@@ -31,13 +31,16 @@ All notable changes to CHOPSTICK are recorded here. The format follows
 - Harden Unity batchmode runner ([e09e6f3](https://github.com/darshi1337/chopstick-rl/commit/e09e6f38501ccf194bbcc4fb3982f423da1fa59f))
 - Correct Unity test suite ([eeefa34](https://github.com/darshi1337/chopstick-rl/commit/eeefa340a6675fc1f84a2bda2cea5e5325b83772))
 - Preserve wrapper action contracts ([95aacbb](https://github.com/darshi1337/chopstick-rl/commit/95aacbb5df5e97e0ac29e071275aa035906f355c))
-- Reject boolean discrete actions and test the full grid ([97079e2](https://github.com/darshi1337/chopstick-rl/commit/97079e22d379336bb056824ffb9199c9cf27fcef))
 - Handle missing XPU and relax checkpoint assertions ([7df2d12](https://github.com/darshi1337/chopstick-rl/commit/7df2d1231a67615dda2718f2817e1d29e50a118a))
 - Harden bridge reset and numeric validation ([b5de772](https://github.com/darshi1337/chopstick-rl/commit/b5de7723dee1f4652053baf5e251010a24903e83))
+- Reject boolean discrete actions and test the full grid ([97079e2](https://github.com/darshi1337/chopstick-rl/commit/97079e22d379336bb056824ffb9199c9cf27fcef))
 
 ### Security
 
 - Support Python 3.11-3.12 and upgrade filelock and pillow (#6) ([fcd9632](https://github.com/darshi1337/chopstick-rl/commit/fcd9632ebf26bde9b3a73d118bf7788c8e3e3b9f))
+- Keep run artifacts inside the chosen directory ([84efb2c](https://github.com/darshi1337/chopstick-rl/commit/84efb2cf7bd3c6842513c2dfe2c9578986a67be5))
+- Check parent paths, log dir collisions and event files ([677d354](https://github.com/darshi1337/chopstick-rl/commit/677d3544299a62858df76cc4a42e498055dd9458))
+- Create TensorBoard event files exclusively ([7442b73](https://github.com/darshi1337/chopstick-rl/commit/7442b7380b68ddf12ba4ad7e0748ced2f71a0bf8))
 
 ## [0.1.0] - 2026-12-06
 
