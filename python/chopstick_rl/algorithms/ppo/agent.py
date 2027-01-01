@@ -10,7 +10,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from chopstick_rl.algorithms.base import BaseAgent
+from chopstick_rl.algorithms.base import BaseAgent, load_checkpoint_file
 from chopstick_rl.algorithms.common import RolloutBuffer
 from chopstick_rl.networks.continuous_policy import ACTION_DIM, SquashedGaussianPolicy
 from chopstick_rl.networks.mlp import ValueNetwork
@@ -101,8 +101,10 @@ class PPOAgent(BaseAgent):
                     checkpoint_path = packaged_checkpoint
                 else:
                     checkpoint_path = REPO_ROOT / checkpoint_path
-            state = torch.load(checkpoint_path, map_location=self.device, weights_only=False)
+            state = load_checkpoint_file(checkpoint_path, self.device)
             networks = state.get("networks", state)
+            if not isinstance(networks, dict):
+                raise ValueError(f"checkpoint {checkpoint_path} has no 'networks' mapping")
             if "policy" in networks:
                 self.policy.load_state_dict(networks["policy"], strict=False)
                 imported_scale = state.get("action_scale", networks.get("action_scale"))
