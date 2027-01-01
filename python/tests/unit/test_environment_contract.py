@@ -143,6 +143,9 @@ def test_action_mapping_and_info() -> None:
     names = [f.name for f in fields(Control)]
     assert len(names) == 8
     required = set(contract["required_info_keys"])
+    info = re.search(r"return new BridgeInfo\s*\{([^}]+)\}", BRIDGE_CS.read_text())
+    assert info is not None
+    assert required <= set(re.findall(r"^\s*(\w+)\s*=", info[1], re.MULTILINE))
     for i, action in enumerate(contract["actions"]):
         assert action["name"] == ("main_throttle" if i == 0 else names[i])
         assert action["range"] == ([0, 1] if i == 0 else [-1, 1])
