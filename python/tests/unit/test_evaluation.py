@@ -11,8 +11,15 @@ import pandas as pd
 import pytest
 import yaml
 from chopstick_rl.evaluation.baselines import PIDBaseline
+from chopstick_rl.evaluation.compare import compare_runs
 from chopstick_rl.evaluation.compare import main as compare_main
-from chopstick_rl.evaluation.metrics import learning_curve_stats, success_by_step, summarize
+from chopstick_rl.evaluation.metrics import (
+    bootstrap_ci,
+    is_heldout_seed,
+    learning_curve_stats,
+    success_by_step,
+    summarize,
+)
 from chopstick_rl.visualization.plots import (
     _plot_seeded_curve,
     plot_reward_curves,
@@ -446,3 +453,127 @@ def test_learning_curves_do_not_extrapolate_shorter_or_later_seeds(tmp_path: Pat
 
     reward_png = plot_reward_curves(pd.DataFrame(rows), tmp_path)
     assert reward_png.is_file() and reward_png.stat().st_size > 1000
+
+
+def test_bootstrap_ci_and_bootstrap_band_plots(tmp_path: Path) -> None:
+    """Bootstrap CIs are deterministic, bounded, and renderable in plots."""
+    values = pd.Series([0.0, 10.0, 20.0, 30.0, 40.0])
+    low, high = bootstrap_ci(values, n_resamples=1000, seed=7)
+    assert 0.0 <= low < 20.0 < high <= 40.0
+    assert (low, high) == bootstrap_ci(values, n_resamples=1000, seed=7)
+
+    single_low, single_high = bootstrap_ci(pd.Series([5.0]))
+    assert pd.isna(single_low) and pd.isna(single_high)
+
+    rows = []
+    for base_seed, reward_base in ((1000, 0.0), (2000, 10.0), (3000, 20.0), (4000, 30.0)):
+        for ep in range(3):
+            rows.append(
+                {
+                    "algorithm": "ppo",
+                    "base_seed": base_seed,
+                    "seed": base_seed + ep,
+                    "episode": ep,
+                    "episode_reward": reward_base + ep,
+                    "catch_success": float(base_seed >= 2000),
+                    "steps": 10,
+                }
+            )
+    episodes = pd.DataFrame(rows)
+    summary = summarize(episodes).set_index("algorithm")
+    assert 0.0 <= summary.loc["ppo", "reward_ci95_low"] <= summary.loc["ppo", "mean_reward"]
+    assert summary.loc["ppo", "mean_reward"] <= summary.loc["ppo", "reward_ci95_high"] <= 32.0
+    assert 0.0 <= summary.loc["ppo", "success_rate_ci95_low"] <= summary.loc["ppo", "success_rate"]
+    assert summary.loc["ppo", "success_rate"] <= summary.loc["ppo", "success_rate_ci95_high"] <= 1.0
+
+    assert plot_reward_curves(episodes, tmp_path, band="bootstrap_ci95").is_file()
+    assert plot_success_rates(episodes, tmp_path, window=2, band="bootstrap_ci95").is_file()
+    assert plot_summary(summary.reset_index(), tmp_path, band="bootstrap_ci95").is_file()
+
+
+def _write_synthetic_run(
+    run_dir: Path,
+    *,
+    algorithm: str,
+    mode: str,
+    seeds: list[int],
+    obs_version: int = 2,
+    action_version: int = 1,
+    train_seed: int | None = None,
+) -> None:
+    run_dir.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        [
+            {
+                "episode": idx,
+                "algorithm": algorithm,
+                "mode": mode,
+                "seed_role": mode,
+                "seed": seed_val,
+                "base_seed": seeds[0],
+                "episode_reward": float(idx + 1),
+                "catch_success": 1.0,
+                "steps": 5,
+                "observation_version": obs_version,
+                "action_version": action_version,
+            }
+            for idx, seed_val in enumerate(seeds)
+        ]
+    ).to_csv(run_dir / "episodes.csv", index=False)
+    metadata = {
+        "algorithm": algorithm,
+        "mode": mode,
+        "seed_role": mode,
+        "seed": seeds[0],
+        "train_seed": train_seed,
+        "eval_seeds": seeds if mode == "eval" else [],
+        "heldout_eval": mode == "eval" and all(is_heldout_seed(s) for s in seeds),
+        "observation_version": obs_version,
+        "action_version": action_version,
+        "observation_size": 36,
+        "action_size": 8,
+        "control_mode": "continuous",
+    }
+    (run_dir / "run_metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+
+
+def test_compare_rejects_mismatched_eval_seeds_and_versions(tmp_path: Path) -> None:
+    """Comparison refuses mismatched eval seeds, env versions, or mixed modes unless overridden."""
+    eval_a = tmp_path / "ppo_eval_a"
+    eval_b = tmp_path / "dqn_eval_b"
+    eval_bad_ver = tmp_path / "dqn_eval_ver"
+    train_a = tmp_path / "ppo_train_a"
+
+    _write_synthetic_run(
+        eval_a, algorithm="ppo", mode="eval", seeds=[100000, 100001], train_seed=1000
+    )
+    _write_synthetic_run(
+        eval_b, algorithm="dqn", mode="eval", seeds=[100000, 100002], train_seed=2000
+    )
+    _write_synthetic_run(
+        eval_bad_ver,
+        algorithm="dqn",
+        mode="eval",
+        seeds=[100000, 100001],
+        obs_version=3,
+        train_seed=2000,
+    )
+    _write_synthetic_run(train_a, algorithm="ppo", mode="train", seeds=[1000, 1001], train_seed=1000)
+
+    with pytest.raises(ValueError, match="evaluation seed sets differ"):
+        compare_runs([eval_a, eval_b], tmp_path / "out_seed_mismatch")
+
+    with pytest.raises(ValueError, match="observation_version"):
+        compare_runs([eval_a, eval_bad_ver], tmp_path / "out_ver_mismatch")
+
+    with pytest.raises(ValueError, match="cannot mix run modes"):
+        compare_runs([eval_a, train_a], tmp_path / "out_mode_mismatch")
+
+    with pytest.warns(UserWarning, match="Incompatible comparison protocol"):
+        result = compare_runs(
+            [eval_a, eval_b],
+            tmp_path / "out_override",
+            allow_protocol_mismatch=True,
+        )
+    report = json.loads(result["report"].read_text(encoding="utf-8"))
+    assert report["protocol"]["protocol_mismatch_overridden"] is True

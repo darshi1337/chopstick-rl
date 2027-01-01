@@ -10,6 +10,30 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+DEFAULT_HELDOUT_SEED_START = 100000
+DEFAULT_HELDOUT_EPISODES = 50
+DEFAULT_HELDOUT_SEEDS: tuple[int, ...] = tuple(
+    range(DEFAULT_HELDOUT_SEED_START, DEFAULT_HELDOUT_SEED_START + DEFAULT_HELDOUT_EPISODES)
+)
+EXPECTED_ACTION_VERSION = 1
+
+
+def is_heldout_seed(seed: int) -> bool:
+    """Return True if ``seed`` falls in the default held-out evaluation seed block."""
+    return DEFAULT_HELDOUT_SEED_START <= int(seed) < (
+        DEFAULT_HELDOUT_SEED_START + DEFAULT_HELDOUT_EPISODES
+    )
+
+
+def heldout_seed_set(
+    start: int = DEFAULT_HELDOUT_SEED_START,
+    count: int = DEFAULT_HELDOUT_EPISODES,
+) -> tuple[int, ...]:
+    """Return a contiguous tuple of held-out evaluation seeds."""
+    if count <= 0:
+        raise ValueError("count must be positive")
+    return tuple(range(int(start), int(start) + int(count)))
+
 # Exact two-tailed 95% Student-t critical values (t_{0.975, df}) for df = 1..30.
 _T_CRIT_95: dict[int, float] = {
     1: 12.706205,
@@ -69,6 +93,34 @@ def _ci95_half_width(values: pd.Series) -> float:
         return float("nan")
     std = float(clean.std(ddof=1))
     return _t_critical_95(count - 1) * std / math.sqrt(count)
+
+
+def bootstrap_ci(
+    values: pd.Series,
+    *,
+    n_resamples: int = 2000,
+    confidence: float = 0.95,
+    seed: int = 0,
+) -> tuple[float, float]:
+    """Compute a deterministic percentile bootstrap CI across seed-level samples."""
+    if n_resamples <= 0:
+        raise ValueError("n_resamples must be positive")
+    if not 0.0 < confidence < 1.0:
+        raise ValueError("confidence must be strictly between 0 and 1")
+    clean = values.dropna()
+    count = len(clean)
+    if count < 2:
+        return (float("nan"), float("nan"))
+    arr = clean.to_numpy(dtype=float)
+    if np.all(arr == arr[0]):
+        val = float(arr[0])
+        return (val, val)
+    rng = np.random.default_rng(seed)
+    indices = rng.integers(0, count, size=(n_resamples, count))
+    sample_means = arr[indices].mean(axis=1)
+    alpha = 1.0 - confidence
+    low, high = np.quantile(sample_means, [alpha / 2.0, 1.0 - alpha / 2.0])
+    return (float(low), float(high))
 
 
 def _seed_group_key(episodes: pd.DataFrame) -> pd.Series:
@@ -158,6 +210,8 @@ def summarize(episodes: pd.DataFrame) -> pd.DataFrame:
 
     rows: list[dict[str, Any]] = []
     for algorithm, group in per_seed.groupby("algorithm", sort=True):
+        reward_ci_low, reward_ci_high = bootstrap_ci(group["mean_reward"])
+        success_ci_low, success_ci_high = bootstrap_ci(group["success_rate"])
         row: dict[str, Any] = {
             "algorithm": algorithm,
             "episodes": int(group["episodes"].sum()),
@@ -169,11 +223,15 @@ def summarize(episodes: pd.DataFrame) -> pd.DataFrame:
             "min_reward": float(group["mean_reward"].min()),
             "max_reward": float(group["mean_reward"].max()),
             "ci95_reward": _ci95_half_width(group["mean_reward"]),
+            "reward_ci95_low": reward_ci_low,
+            "reward_ci95_high": reward_ci_high,
             "success_rate": float(group["success_rate"].mean()),
             "std_success_rate": float(group["success_rate"].std(ddof=1)),
             "min_success_rate": float(group["success_rate"].min()),
             "max_success_rate": float(group["success_rate"].max()),
             "ci95_success_rate": _ci95_half_width(group["success_rate"]),
+            "success_rate_ci95_low": success_ci_low,
+            "success_rate_ci95_high": success_ci_high,
             "mean_steps": float(group["mean_steps"].mean()),
             "total_steps": int(group["total_steps"].sum()),
         }
@@ -215,7 +273,18 @@ def learning_curve_stats(
     max_points: int = 250,
 ) -> pd.DataFrame:
     """Aggregate per-seed curves onto a shared real-step grid per algorithm."""
-    columns = ["algorithm", "real_env_steps", "seeds", "mean", "std", "min", "max", "ci95"]
+    columns = [
+        "algorithm",
+        "real_env_steps",
+        "seeds",
+        "mean",
+        "std",
+        "min",
+        "max",
+        "ci95",
+        "ci95_low",
+        "ci95_high",
+    ]
     if episodes.empty:
         return pd.DataFrame(columns=columns)
 
@@ -262,6 +331,7 @@ def learning_curve_stats(
             if vals.empty:
                 continue
             active_seeds = len(vals)
+            ci_low, ci_high = bootstrap_ci(vals)
             rows.append(
                 {
                     "algorithm": algorithm,
@@ -272,6 +342,8 @@ def learning_curve_stats(
                     "min": float(vals.min()),
                     "max": float(vals.max()),
                     "ci95": _ci95_half_width(vals),
+                    "ci95_low": ci_low,
+                    "ci95_high": ci_high,
                 }
             )
     return pd.DataFrame(rows, columns=columns)
