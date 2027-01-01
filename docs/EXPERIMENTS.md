@@ -206,6 +206,50 @@ deterministic flag. The checkpoint hash is unchanged, `summary.json` records
 overwriting the checkpoint. Training and evaluation settings are never mixed in
 the same metric table.
 
+## Checkpoint trust boundary
+
+A checkpoint is an external file, and Python pickle can run code while it is
+read. Every load path (`--resume`, `--eval`, `BaseAgent.load()` and the PPO
+`init_checkpoint` setting) uses `torch.load(..., weights_only=True)`, which
+accepts tensors and plain Python values only. A file that holds anything else is
+rejected before any state is applied.
+
+This needs PyTorch 2.10.0 or newer. Older releases can run code even with
+`weights_only=True`
+([CVE-2025-32434](https://github.com/advisories/GHSA-53q9-r3pm-6pq6),
+[CVE-2026-24747](https://github.com/advisories/GHSA-63cw-57p8-fm3p)).
+
+This limits what loading can do. It does not make a policy from an unknown
+source trustworthy, and a very large file can still exhaust memory.
+
+### Older checkpoints
+
+Checkpoints written by `BaseAgent.save()` need no change. A checkpoint made by
+another script may hold NumPy scalars or other objects, and is now rejected. The
+shipped `ppo_bc_warmstart.pt` was such a file and has been converted; its values
+are unchanged.
+
+To convert your own file, run this from the `python/` directory. Use it **only on
+a file you created or fully trust**: `weights_only=False` runs any code in it.
+
+<!-- docs-test: illustrative -->
+```python
+import numpy as np
+import torch
+
+
+def plain(value):
+    if isinstance(value, dict):
+        return {key: plain(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [plain(item) for item in value]
+    return value.item() if isinstance(value, np.generic) else value
+
+
+state = torch.load("old.pt", map_location="cpu", weights_only=False)
+torch.save(plain(state), "converted.pt")
+```
+
 ## Validity checks before publishing a comparison
 
 1. Unity bridge integration tests pass.

@@ -3,11 +3,35 @@
 from __future__ import annotations
 
 import abc
+import copy
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import torch
+
+
+def load_checkpoint_file(path: str | Path, device: torch.device | str) -> dict[str, Any]:
+    """Deserialize an untrusted checkpoint without running code stored in it.
+
+    ``weights_only=True`` limits unpickling to tensors and plain Python values.
+    Every checkpoint read in this package must go through this function.
+    """
+    try:
+        payload = torch.load(path, map_location=device, weights_only=True)
+    except OSError:
+        raise
+    except Exception as error:
+        raise ValueError(
+            f"cannot load checkpoint {path}: the file is malformed, or holds objects "
+            "other than tensors and plain Python values. See 'Checkpoint trust "
+            "boundary' in docs/EXPERIMENTS.md."
+        ) from error
+    if not isinstance(payload, dict):
+        raise TypeError(
+            f"cannot load checkpoint {path}: expected a mapping, got {type(payload).__name__}"
+        )
+    return payload
 
 
 class BaseAgent(abc.ABC):
@@ -170,13 +194,33 @@ class BaseAgent(abc.ABC):
         )
 
     def load(self, path: str | Path) -> None:
-        """Read a checkpoint and reject a mismatched algorithm."""
-        checkpoint = torch.load(path, map_location=self.device, weights_only=False)
+        """Read a checkpoint and reject a mismatched or malformed one.
+
+        The agent is left unchanged when the checkpoint is rejected.
+        """
+        checkpoint = load_checkpoint_file(path, self.device)
         algorithm = checkpoint.get("algorithm")
-        if algorithm not in (None, self.name):
+        if algorithm is not None and algorithm != self.name:
             raise ValueError(
                 f"checkpoint is for {algorithm!r}, but this agent is {self.name!r}"
             )
-        self.load_networks_state(checkpoint["networks"])
-        self.total_steps = int(checkpoint.get("total_steps", 0))
-        self.episodes = int(checkpoint.get("episodes", 0))
+        networks = checkpoint.get("networks")
+        if not isinstance(networks, dict):
+            raise TypeError(f"checkpoint {path} has no 'networks' mapping")
+        try:
+            total_steps = int(checkpoint.get("total_steps", 0))
+            episodes = int(checkpoint.get("episodes", 0))
+        except (TypeError, ValueError, RuntimeError, OverflowError) as error:
+            raise ValueError(f"checkpoint {path} has an invalid step or episode count") from error
+
+        # A later network can fail after an earlier one was already loaded.
+        previous = copy.deepcopy(self.networks_state())
+        try:
+            self.load_networks_state(networks)
+        except Exception as error:
+            self.load_networks_state(previous)
+            raise ValueError(
+                f"checkpoint {path} does not match this {self.name!r} agent: {error}"
+            ) from error
+        self.total_steps = total_steps
+        self.episodes = episodes

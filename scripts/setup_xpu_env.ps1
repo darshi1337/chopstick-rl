@@ -22,7 +22,7 @@ Write-Host "Installing core dependencies"
     numpy==2.2.6 gymnasium==1.0.0 pyyaml tensorboard matplotlib pandas tqdm pytest
 
 Write-Host "Installing PyTorch with Intel XPU support"
-& $UvPath pip install --python $python torch==2.8.0 `
+& $UvPath pip install --python $python torch==2.10.0 `
     --index-url https://download.pytorch.org/whl/xpu
 
 Write-Host "Installing the project without replacing the XPU torch build"

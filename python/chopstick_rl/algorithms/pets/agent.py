@@ -226,6 +226,6 @@ class PETSAgent(BaseAgent):
 
     def load_networks_state(self, state: dict[str, Any]) -> None:
         """Restore checkpoint state."""
-        for model, model_state in zip(self.models, state["models"]):
+        for model, model_state in zip(self.models, state["models"], strict=True):
             model.load_state_dict(model_state)
         self.model_steps = int(state.get("model_steps", 0))

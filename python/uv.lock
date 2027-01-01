@@ -98,7 +98,7 @@ requires-dist = [
     { name = "pandas", specifier = ">=2.0" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "tensorboard", specifier = ">=2.14" },
-    { name = "torch", specifier = ">=2.1.1,<2.16", index = "https://download.pytorch.org/whl/cpu" },
+    { name = "torch", specifier = ">=2.10.0,<2.16", index = "https://download.pytorch.org/whl/cpu" },
     { name = "tqdm", specifier = ">=4.65" },
 ]
 
