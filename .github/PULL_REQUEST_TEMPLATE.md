@@ -16,6 +16,8 @@
 - [ ] Documentation or tooling
 - [ ] CI or dependency update
 
+If CI is waiting, see [fork workflow approval](https://github.com/darshi1337/chopstick-rl/blob/main/docs/TROUBLESHOOTING.md#ci-waiting-for-approval-on-a-fork).
+
 ## Test plan
 
 Check the boxes you actually ran. Do not mark a check you skipped.
