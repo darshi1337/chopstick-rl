@@ -331,6 +331,17 @@ State in the PR which local checks you ran and which you could not run.
   `-SkipTests` / `--skip-tests` to run only the import and C# compile check.
   Logs and XML test results are written to `unity/Chopstick/Logs/`.
 
+- **Tests for the two scripts:** these run in the normal Python job in CI. They
+  use a fake editor in a temporary folder, so they need neither Unity nor a
+  license. Run them after you change either script:
+
+  ```bash
+  uv run --project python pytest python/tests/unit/test_check_unity_scripts.py -q
+  ```
+
+  Locally, the tests for a script are skipped if its shell (Bash or PowerShell)
+  isn't installed. In CI, a missing shell fails the run.
+
 - **Expected runtime:**
   - Cold run (no `unity/Chopstick/Library/` cache): typically 3–8 minutes for
     initial asset import, C# compilation, and tests.
