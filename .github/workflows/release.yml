@@ -52,6 +52,7 @@ jobs:
       - name: Smoke test the installed wheel
         working-directory: /tmp
         run: |
+          /tmp/chopstick-wheel-venv/bin/python -I "$GITHUB_WORKSPACE/python/tests/integration/test_public_imports.py"
           /tmp/chopstick-wheel-venv/bin/python - <<'PY'
           import chopstick
           from chopstick_rl.training.train import load_config
