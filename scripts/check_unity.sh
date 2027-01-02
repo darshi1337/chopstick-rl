@@ -27,17 +27,28 @@ Options:
 EOF
 }
 
+require_value() {
+  if [[ $# -lt 2 ]]; then
+    echo "Missing value for $1" >&2
+    usage >&2
+    exit 2
+  fi
+}
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --unity-path)
+      require_value "$@"
       UNITY_PATH="$2"
       shift 2
       ;;
     --project-path)
+      require_value "$@"
       PROJECT_PATH="$2"
       shift 2
       ;;
     --log-dir)
+      require_value "$@"
       LOG_DIR="$2"
       shift 2
       ;;
@@ -46,6 +57,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --test-platform)
+      require_value "$@"
       TEST_PLATFORM="$2"
       shift 2
       ;;
