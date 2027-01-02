@@ -148,7 +148,8 @@ contract.
   [results and claims policy](docs/RESULTS.md),
   [results index](docs/results/index.yaml).
 - **Build and maintain:** [development guide](docs/DEVELOPMENT.md),
-  [3D assets](docs/ASSETS.md), [troubleshooting](docs/TROUBLESHOOTING.md).
+  [3D assets](docs/ASSETS.md), [troubleshooting](docs/TROUBLESHOOTING.md),
+  [releases and download verification](docs/RELEASES.md).
 - **History:** [changelog](CHANGELOG.md).
 
 ## Project status
