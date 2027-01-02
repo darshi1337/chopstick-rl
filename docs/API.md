@@ -269,6 +269,8 @@ that explicitly so the update signal is not scaled twice.
 
 The Unity application window is the renderer. Python does not receive RGB
 frames in this version, so `render_mode` supports only `None` and `"human"`.
+The [camera feasibility evaluation](CAMERA_FEASIBILITY.md) records the transport
+prototype, synchronization requirements, and decision for an optional feed.
 
 ```python
 import chopstick
