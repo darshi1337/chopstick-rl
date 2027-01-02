@@ -1,9 +1,11 @@
 name: Release
 
-# Builds the Python wheel and sdist on a version tag, then creates a GitHub
-# release with generated notes. Tag the commit first:
+# Builds the Python wheel and sdist once on a version tag, installs and tests
+# those exact files in clean environments, then attests and publishes them with a
+# SHA-256 manifest. The tag must match the version in python/pyproject.toml:
 #   git tag v0.1.0
 #   git push origin v0.1.0
+# See docs/RELEASES.md.
 
 on:
   push:
@@ -17,10 +19,49 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  verify-wheel:
-    name: Verify clean wheel install
+  build:
+    name: Build and checksum
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # No dependency cache here: a release job publishes artifacts, so it
+      # must not trust a cache that another workflow could write.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install Python 3.12.14
+        run: uv python install 3.12.14
+
+      - name: Install locked dependencies
+        run: uv sync --frozen --project python
+
+      - name: Run the test suite
+        run: uv run --project python pytest python/tests -q
+
+      - name: Build the wheel and sdist
+        run: uv build --project python
+
+      - name: Write the checksum manifest
+        run: python3 scripts/release_checksums.py write python/dist --tag "$GITHUB_REF_NAME"
+
+      - name: Upload the artifacts for the next jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-dist
+          path: python/dist/
+          if-no-files-found: error
+
+  verify:
+    needs: build
+    name: Verify clean install (${{ matrix.artifact }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        artifact: ["*.whl", "*.tar.gz"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -31,8 +72,14 @@ jobs:
       - name: Install Python 3.12.14
         run: uv python install 3.12.14
 
-      - name: Build the wheel
-        run: uv build --project python --out-dir /tmp/chopstick-dist
+      - name: Download the built artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-dist
+          path: /tmp/chopstick-dist
+
+      - name: Verify the checksum manifest
+        run: python3 scripts/release_checksums.py verify /tmp/chopstick-dist --tag "$GITHUB_REF_NAME"
 
       - name: Create a clean environment
         run: uv venv /tmp/chopstick-wheel-venv --python 3.12.14
@@ -43,13 +90,13 @@ jobs:
           --index-url https://download.pytorch.org/whl/cpu
           'torch==2.15.0+cpu'
 
-      - name: Install the wheel and remaining dependencies
+      - name: Install the artifact and remaining dependencies
         run: >-
           uv pip install --python /tmp/chopstick-wheel-venv/bin/python
           --extra-index-url https://pypi.org/simple
-          /tmp/chopstick-dist/*.whl
+          /tmp/chopstick-dist/${{ matrix.artifact }}
 
-      - name: Smoke test the installed wheel
+      - name: Smoke test the installed package
         working-directory: /tmp
         run: |
           /tmp/chopstick-wheel-venv/bin/python - <<'PY'
@@ -71,39 +118,59 @@ jobs:
           /tmp/chopstick-wheel-venv/bin/python -m chopstick_rl.training.train --algorithm ppo --config configs/ppo.yaml --use-mock --episodes 1 --max-steps 2 --output-dir /tmp/chopstick-wheel-smoke
           /tmp/chopstick-wheel-venv/bin/python -m chopstick_rl.evaluation.compare --help >/dev/null
 
-  build:
-    needs: verify-wheel
-    name: Build and publish
+  # Only this job can write to the repository or sign. It never installs or runs
+  # the package or its dependencies.
+  publish:
+    needs: verify
+    name: Attest and publish
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
-      contents: write
+      contents: write # create the release
+      id-token: write # request the short-lived signing certificate
+      attestations: write # store the attestation
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 0
           persist-credentials: false
 
-      # No dependency cache here: a release job publishes artifacts, so it
-      # must not trust a cache that another workflow could write.
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Download the built artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-dist
+          path: /tmp/chopstick-dist
 
-      - name: Install Python 3.12.14
-        run: uv python install 3.12.14
+      - name: Verify the checksum manifest
+        run: python3 scripts/release_checksums.py verify /tmp/chopstick-dist --tag "$GITHUB_REF_NAME"
 
-      - name: Install locked dependencies
-        run: uv sync --frozen --project python
+      - name: Attest the build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: /tmp/chopstick-dist/*
 
-      - name: Run the test suite
-        run: uv run --project python pytest python/tests -q
+      - name: Create a draft release
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          ## Verify this release
 
-      - name: Build the wheel and sdist
-        run: uv build --project python
+          The wheel and sdist are listed in [SHA256SUMS]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/SHA256SUMS). All three files have a signed provenance attestation. See the [verification instructions]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/RELEASES.md#verify-a-download).
+          EOF
+          gh release create "$GITHUB_REF_NAME" /tmp/chopstick-dist/* \
+            --draft --verify-tag --generate-notes --notes-file "$RUNNER_TEMP/notes.md"
 
-      - name: List the artifacts
-        run: ls -l python/dist
+      # Check what users will download, not only the files on this runner.
+      - name: Verify the uploaded assets
+        run: |
+          gh release download "$GITHUB_REF_NAME" --dir /tmp/chopstick-uploaded
+          python3 scripts/release_checksums.py verify /tmp/chopstick-uploaded --tag "$GITHUB_REF_NAME"
+          for asset in /tmp/chopstick-uploaded/*; do
+            gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              --source-ref "$GITHUB_REF"
+          done
 
-      - name: Create the GitHub release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "$GITHUB_REF_NAME" python/dist/* --generate-notes --verify-tag
+      - name: Publish the release
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false

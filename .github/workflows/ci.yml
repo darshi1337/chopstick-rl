@@ -83,6 +83,12 @@ jobs:
       - name: Build the wheel
         run: uv build --project python --out-dir /tmp/chopstick-dist
 
+      # The release workflow runs only on tags. Catch a renamed artifact here.
+      - name: Write and verify the checksum manifest
+        run: |
+          python3 scripts/release_checksums.py write /tmp/chopstick-dist
+          python3 scripts/release_checksums.py verify /tmp/chopstick-dist
+
       - name: Create a clean environment
         run: uv venv /tmp/chopstick-wheel-venv --python 3.12.14
 

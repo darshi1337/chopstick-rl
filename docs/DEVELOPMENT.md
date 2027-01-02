@@ -369,6 +369,7 @@ State in the PR which local checks you ran and which you could not run.
 | `auto-merge.yml` | Dependabot PR | Enables squash auto-merge for patch and minor updates. Major updates need review. |
 | `changelog-sync.yml` | Push to `main` | Rebuilds `[Unreleased]` from conventional commits since the last `v*` tag and opens a PR. |
 | `contributors.yml` | Push to `main`, weekly | Rebuilds the README contributors wall and opens a PR when it changed. |
+| `release.yml` | `v*` tag | Builds, tests, attests and publishes the wheel and sdist with a checksum manifest. See [RELEASES.md](RELEASES.md). |
 | `star-gate.yml` | PR opened or updated | Checks that the PR author is in the repository's stargazer list. Bot accounts are exempt. |
 
 The two sync workflows and the star gate use a `SYNC_TOKEN` secret: a
